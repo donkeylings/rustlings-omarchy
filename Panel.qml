@@ -22,6 +22,7 @@ Panel {
   property string runOutput: ""
   property string runStatus: ""
   property string saveError: ""
+  property bool saveConfirmed: false
   property bool lspReady: false
   property bool restartLsp: false
   property string lspStatus: ""
@@ -69,10 +70,16 @@ Panel {
   function saveEditor() {
     if (!editorOpen || editor.text === savedText) return true
     saveError = ""
+    // FileView skips the write when its buffer already holds this text, which
+    // is the case after a failed save. Resync from disk so the write is retried.
+    if (sourceFile.text() === editor.text) { sourceFile.reload(); sourceFile.waitForJob() }
+    saveConfirmed = false
     sourceFile.setText(editor.text)
     sourceFile.waitForJob()
+    if (saveError === "" && !saveConfirmed) saveError = "Could not save the puzzle file."
     if (saveError !== "") { runStatus = saveError; return false }
     savedText = editor.text
+    if (runStatus.indexOf("Could not save") === 0) runStatus = ""
     return true
   }
   function leaveEditor() {
@@ -178,6 +185,7 @@ Panel {
     printErrors: false
     atomicWrites: true
     blockWrites: true
+    onSaved: root.saveConfirmed = true
     onSaveFailed: root.saveError = "Could not save the puzzle file."
     onLoaded: {
       if (!root.openingEditor) return
@@ -215,7 +223,7 @@ Panel {
     onExited: {
       root.lspReady = false
       if (root.restartLsp && root.opened && root.editorOpen) Qt.callLater(root.startLsp)
-      else if (root.opened && root.editorOpen && root.lspStatus === "")
+      else if (root.opened && root.editorOpen)
         root.lspStatus = strings.t("panel.analyzerUnavailable")
     }
   }

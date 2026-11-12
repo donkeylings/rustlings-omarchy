@@ -71,7 +71,7 @@ omarchy-shell shell rescanPlugins
 omarchy plugin enable community.rustling --section center
 ```
 
-The link command expects that destination to be empty. If a file change does not hot reload through the link, run `omarchy-shell shell rescanPlugins` or `omarchy restart shell`.
+The link command expects that destination to be empty. Omarchy does not watch files behind the link, and `omarchy-shell shell rescanPlugins` keeps cached QML, so run `omarchy restart shell` after editing QML files.
 
 Add a puzzle in the appropriate level array in `Puzzles.js`. Each entry needs a title, description, example, hint, Rust starter source, and tests. Keep user-facing strings in `i18n/en.json`; other languages can be added as separate JSON catalogs.
 
