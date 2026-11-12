@@ -21,6 +21,7 @@ Panel {
   property string savedText: ""
   property string runOutput: ""
   property string runStatus: ""
+  property string saveError: ""
   property bool lspReady: false
   property bool restartLsp: false
   property string lspStatus: ""
@@ -36,12 +37,20 @@ Panel {
   readonly property string testsPath: Qt.resolvedUrl("run-tests.sh").toString().replace(/^file:\/\//, "")
   readonly property string bridgePath: Qt.resolvedUrl("lsp_bridge.py").toString().replace(/^file:\/\//, "")
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  FileView {
+    id: strings
+    path: Qt.resolvedUrl("i18n/en.json").toString().replace(/^file:\/\//, "")
+    blockLoading: true
+    function t(key) {
+      try { return JSON.parse(text())[key] || key } catch (e) { return key }
+    }
+  }
 
-  ShellIpc {
+  IpcHandler {
     target: "joonasm.rustling.editor"
     function show(): void { root.open(); root.openEditor() }
     function hide(): void { root.leaveEditor(); root.close() }
+    function runTests(): void { root.runTests() }
   }
 
   function open() { today = new Date(); controller.show(); if (editorOpen) startLsp() }
@@ -55,9 +64,13 @@ Panel {
     prepareProc.running = true
   }
   function saveEditor() {
-    if (!editorOpen || editor.text === savedText) return
+    if (!editorOpen || editor.text === savedText) return true
+    saveError = ""
     sourceFile.setText(editor.text)
+    sourceFile.waitForJob()
+    if (saveError !== "") { runStatus = saveError; return false }
     savedText = editor.text
+    return true
   }
   function leaveEditor() { saveEditor(); stopLsp(); editorOpen = false; runOutput = ""; runStatus = "" }
 
@@ -139,7 +152,7 @@ Panel {
   }
   function runTests() {
     if (!editorOpen || testProc.running) return
-    saveEditor()
+    if (!saveEditor()) return
     runOutput = ""
     runStatus = "Running tests…"
     testProc.command = [testsPath, dayKey, level]
@@ -157,6 +170,8 @@ Panel {
     watchChanges: false
     printErrors: false
     atomicWrites: true
+    blockWrites: true
+    onSaveFailed: root.saveError = "Could not save the puzzle file. Tests were not started."
     onLoaded: {
       if (!root.openingEditor) return
       root.savedText = text()
@@ -217,7 +232,7 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    contentWidth: popup.fittedContentWidth(Style.space(root.editorOpen ? 760 : 480))
+    contentWidth: popup.fittedContentWidth(Style.space(root.editorOpen ? 760 : 600))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Item {
@@ -285,6 +300,22 @@ Panel {
           font.pixelSize: Style.font.body
         }
 
+        Controls.ScrollView {
+          visible: root.level === "foundations"
+          width: parent.width
+          height: Style.space(root.editorOpen ? 105 : 150)
+          clip: true
+          Controls.TextArea {
+            text: root.puzzle.theory || ""
+            readOnly: true
+            textFormat: TextEdit.PlainText
+            wrapMode: TextEdit.Wrap
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+        }
+
         Text {
           visible: !root.editorOpen
           width: parent.width
@@ -297,7 +328,7 @@ Panel {
         }
 
         Text {
-          visible: !root.editorOpen && root.hintShown
+          visible: root.hintShown && (!root.editorOpen || root.level === "foundations")
           width: parent.width
           textFormat: Text.PlainText
           text: strings.t("panel.hint") + ":  " + root.puzzle.hint
@@ -354,12 +385,14 @@ Panel {
 
           Controls.ScrollView {
             width: parent.width
-            height: Style.space(300)
+            height: Style.space(Math.max(100, (root.level === "foundations" ? 260 : 300) -
+              (root.runOutput !== "" ? 120 : 0) - (root.hintShown ? 60 : 0)))
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
 
             Controls.TextArea {
               id: editor
+              readOnly: testProc.running
               textFormat: TextEdit.PlainText
               wrapMode: TextEdit.NoWrap
               font.family: "JetBrainsMono Nerd Font"
@@ -428,8 +461,13 @@ Panel {
           Row {
             spacing: Style.space(8)
             Button { text: strings.t("panel.back"); onClicked: root.leaveEditor() }
+            Button {
+              visible: root.level === "foundations"
+              text: root.hintShown ? strings.t("panel.hideHint") : strings.t("panel.showHint")
+              onClicked: root.hintShown = !root.hintShown
+            }
             Button { text: strings.t("panel.save"); onClicked: root.saveEditor() }
-            Button { text: strings.t("panel.run"); selected: true; onClicked: root.runTests() }
+            Button { text: strings.t("panel.run"); selected: true; enabled: !testProc.running; onClicked: root.runTests() }
             Button { text: strings.t("panel.open"); onClicked: root.launch() }
           }
 

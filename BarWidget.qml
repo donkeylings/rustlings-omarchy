@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Puzzles.js" as Puzzles
@@ -58,11 +59,12 @@ BarWidget {
     onLoaded: { root.injectPanel(); Qt.callLater(root.injectPanel) }
   }
 
-  ShellIpc {
+  IpcHandler {
     target: "joonasm.rustling"
     function open(): void { root.open() }
     function close(): void { root.close() }
     function toggle(): void { root.toggle() }
+    function setLevel(level: string): void { root.setLevel(level) }
   }
 
   BarIconButton {

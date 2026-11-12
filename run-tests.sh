@@ -4,7 +4,7 @@ set -euo pipefail
 [[ $# -eq 2 ]] || exit 2
 day=$1 level=$2
 [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
-case "$level" in beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
+case "$level" in foundations|beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
 
 project="$HOME/Documents/Daily Rust/$day-$level"
 if [[ ! -f "$project/Cargo.toml" ]]; then
