@@ -23,7 +23,7 @@ Rustling looks for `~/.cargo/bin/rust-analyzer` first, then `rust-analyzer` on `
 ## Install from Git
 
 ```sh
-omarchy plugin add https://github.com/JoonasBot/rustling.git --enable
+omarchy plugin add https://github.com/donkeylings/rustling.git --enable
 ```
 
 If you already installed it, use `omarchy plugin update joonasm.rustling`. The plugin ID is `joonasm.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move joonasm.rustling --section centerEnd` to place it beside the clock and other center widgets.
