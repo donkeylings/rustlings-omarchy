@@ -1,0 +1,22 @@
+{
+  "bar.title": "Rustling",
+  "panel.title": "Rustling",
+  "panel.level": "Skill level",
+  "panel.example": "Example",
+  "panel.hint": "Hint",
+  "panel.showHint": "Show hint",
+  "panel.hideHint": "Hide hint",
+  "panel.open": "Open in VS Code",
+  "panel.edit": "Solve here",
+  "panel.back": "Back to puzzle",
+  "panel.save": "Save",
+  "panel.run": "Run tests",
+  "panel.analyzing": "Starting rust-analyzer…",
+  "panel.analyzerUnavailable": "Rust suggestions are unavailable",
+  "panel.completionShortcut": "Rust suggestions: Ctrl+Space · arrows to choose · Enter to insert",
+  "panel.tests": "Run cargo test in the opened project",
+  "level.beginner": "Beginner",
+  "level.intermediate": "Intermediate",
+  "level.advanced": "Advanced",
+  "level.pro": "Pro"
+}

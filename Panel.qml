@@ -1,0 +1,465 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import Quickshell
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "Puzzles.js" as Puzzles
+
+Panel {
+  id: root
+  moduleName: "joonasm.rustling"
+  manageIpc: false
+  property var anchorItem: null
+  property var hostWidget: null
+  readonly property var barIdentity: hostWidget || root
+  property date today: new Date()
+  property bool hintShown: false
+  property bool editorOpen: false
+  property bool openingEditor: false
+  property string savedText: ""
+  property string runOutput: ""
+  property string runStatus: ""
+  property bool lspReady: false
+  property bool restartLsp: false
+  property string lspStatus: ""
+  property var completions: []
+  property int selectedCompletion: 0
+  property int completionSeq: 0
+  property int diagnosticErrors: 0
+  readonly property string level: hostWidget ? hostWidget.level : "beginner"
+  readonly property var puzzle: Puzzles.puzzleFor(today, level)
+  readonly property string dayKey: Puzzles.dateKey(today)
+  readonly property string projectPath: Quickshell.env("HOME") + "/Documents/Daily Rust/" + dayKey + "-" + level
+  readonly property string helperPath: Qt.resolvedUrl("open-challenge.sh").toString().replace(/^file:\/\//, "")
+  readonly property string testsPath: Qt.resolvedUrl("run-tests.sh").toString().replace(/^file:\/\//, "")
+  readonly property string bridgePath: Qt.resolvedUrl("lsp_bridge.py").toString().replace(/^file:\/\//, "")
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  ShellIpc {
+    target: "joonasm.rustling.editor"
+    function show(): void { root.open(); root.openEditor() }
+    function hide(): void { root.leaveEditor(); root.close() }
+  }
+
+  function open() { today = new Date(); controller.show(); if (editorOpen) startLsp() }
+  function close() { saveEditor(); stopLsp(); controller.hide() }
+  function toggle() { opened ? close() : open() }
+  function openEditor() {
+    if (openingEditor || prepareProc.running) return
+    openingEditor = true
+    prepareProc.command = [helperPath, dayKey, level, puzzle.title, puzzle.description,
+      puzzle.example, puzzle.source, puzzle.tests, "prepare"]
+    prepareProc.running = true
+  }
+  function saveEditor() {
+    if (!editorOpen || editor.text === savedText) return
+    sourceFile.setText(editor.text)
+    savedText = editor.text
+  }
+  function leaveEditor() { saveEditor(); stopLsp(); editorOpen = false; runOutput = ""; runStatus = "" }
+
+  function startLsp() {
+    if (bridgeProc.running) { if (!lspReady) restartLsp = true; return }
+    restartLsp = false
+    lspReady = false
+    lspStatus = strings.t("panel.analyzing")
+    bridgeProc.command = ["python3", bridgePath, projectPath]
+    bridgeProc.running = true
+  }
+  function stopLsp() {
+    restartLsp = false
+    completionTimer.stop()
+    completions = []
+    lspReady = false
+    if (bridgeProc.running) bridgeProc.write('{"cmd":"shutdown"}\n')
+  }
+  function handleLspLine(line) {
+    var message
+    try { message = JSON.parse(line) } catch (e) { return }
+    if (message.event === "ready") {
+      lspReady = true
+      lspStatus = ""
+      bridgeProc.write(JSON.stringify({cmd: "open", text: editor.text}) + "\n")
+    } else if (message.event === "completions" && message.seq === completionSeq && editorOpen) {
+      completions = Array.isArray(message.items) ? message.items.slice(0, 6) : []
+      selectedCompletion = 0
+    } else if (message.event === "diagnostics") {
+      diagnosticErrors = Number(message.errors) || 0
+    } else if (message.event === "error" || message.event === "stopped") {
+      lspReady = false
+      lspStatus = strings.t("panel.analyzerUnavailable")
+      completions = []
+    }
+  }
+  function requestCompletion(force) {
+    if (!editorOpen || !lspReady || !bridgeProc.running) return
+    var before = editor.text.slice(0, editor.cursorPosition)
+    var lines = before.split("\n")
+    var last = lines[lines.length - 1]
+    if (!force && !/[A-Za-z_][A-Za-z0-9_]*$/.test(last) && !/(\.|::)$/.test(last)) {
+      completions = []
+      return
+    }
+    completionSeq++
+    bridgeProc.write(JSON.stringify({cmd: "update", text: editor.text,
+      line: lines.length - 1, character: last.length, seq: completionSeq}) + "\n")
+  }
+  function offsetForPosition(position, source) {
+    if (!position || !Number.isInteger(position.line) || !Number.isInteger(position.character)) return -1
+    var lines = source.split("\n")
+    if (position.line < 0 || position.line >= lines.length) return -1
+    var offset = 0
+    for (var i = 0; i < position.line; i++) offset += lines[i].length + 1
+    return offset + Math.min(Math.max(0, position.character), lines[position.line].length)
+  }
+  function applyCompletion(item) {
+    if (!item || typeof item.insert !== "string" || item.insert.length > 400) return
+    var source = editor.text
+    var start = -1
+    var end = -1
+    if (item.range) {
+      start = offsetForPosition(item.range.start, source)
+      end = offsetForPosition(item.range.end, source)
+    }
+    if (start < 0 || end < start) {
+      var before = source.slice(0, editor.cursorPosition)
+      var match = before.match(/[A-Za-z_][A-Za-z0-9_]*$/)
+      start = editor.cursorPosition - (match ? match[0].length : 0)
+      end = editor.cursorPosition
+    }
+    editor.text = source.slice(0, start) + item.insert + source.slice(end)
+    editor.cursorPosition = start + item.insert.length
+    completions = []
+    completionTimer.stop()
+    editor.forceActiveFocus()
+    autosave.restart()
+  }
+  function runTests() {
+    if (!editorOpen || testProc.running) return
+    saveEditor()
+    runOutput = ""
+    runStatus = "Running tests…"
+    testProc.command = [testsPath, dayKey, level]
+    testProc.running = true
+  }
+  function launch() {
+    saveEditor()
+    Util.execArgv([helperPath, dayKey, level, puzzle.title, puzzle.description, puzzle.example, puzzle.source, puzzle.tests])
+    close()
+  }
+
+  FileView {
+    id: sourceFile
+    path: root.projectPath + "/src/lib.rs"
+    watchChanges: false
+    printErrors: false
+    atomicWrites: true
+    onLoaded: {
+      if (!root.openingEditor) return
+      root.savedText = text()
+      editor.text = root.savedText
+      root.editorOpen = true
+      root.openingEditor = false
+      root.startLsp()
+      Qt.callLater(function() { editor.forceActiveFocus() })
+    }
+    onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.runStatus = "Could not open the puzzle file." }
+  }
+
+  Process {
+    id: prepareProc
+    onExited: function(exitCode) {
+      if (exitCode === 0) sourceFile.reload()
+      else { root.openingEditor = false; root.runStatus = "Could not create the puzzle project." }
+    }
+  }
+
+  Process {
+    id: testProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.runOutput = String(text || "").slice(-20000)
+    }
+    onExited: function(exitCode) { root.runStatus = exitCode === 0 ? "Tests passed" : "Tests did not pass" }
+  }
+
+  Process {
+    id: bridgeProc
+    stdinEnabled: true
+    stdout: SplitParser { onRead: function(line) { root.handleLspLine(line) } }
+    onExited: {
+      root.lspReady = false
+      if (root.restartLsp && root.opened && root.editorOpen) Qt.callLater(root.startLsp)
+      else if (root.opened && root.editorOpen && root.lspStatus === "")
+        root.lspStatus = strings.t("panel.analyzerUnavailable")
+    }
+  }
+
+  Timer {
+    id: completionTimer
+    interval: 280
+    onTriggered: root.requestCompletion(false)
+  }
+
+  Timer {
+    id: autosave
+    interval: 600
+    onTriggered: root.saveEditor()
+  }
+
+  KeyboardPanel {
+    id: popup
+    anchorItem: root.anchorItem
+    owner: root.barIdentity
+    bar: root.bar
+    open: root.opened
+    centerOnBar: false
+    contentWidth: popup.fittedContentWidth(Style.space(root.editorOpen ? 760 : 480))
+    contentHeight: popup.fittedContentHeight(column.implicitHeight)
+
+    Item {
+      id: content
+      implicitHeight: column.implicitHeight
+      anchors.fill: parent
+      focus: true
+      Keys.onEscapePressed: root.close()
+
+      Column {
+        id: column
+        width: parent.width
+        spacing: Style.space(12)
+
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("panel.title") + "  ·  " + root.dayKey
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Text {
+          visible: !root.editorOpen
+          textFormat: Text.PlainText
+          text: strings.t("panel.level")
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Row {
+          visible: !root.editorOpen
+          spacing: Style.space(5)
+          Repeater {
+            model: Puzzles.levels
+            Button {
+              required property string modelData
+              text: strings.t("level." + modelData)
+              selected: root.level === modelData
+              fontSize: Style.font.body
+              onClicked: root.hostWidget.setLevel(modelData)
+            }
+          }
+        }
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.puzzle.title
+          wrapMode: Text.WordWrap
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.title
+        }
+
+        Text {
+          visible: !root.editorOpen
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.puzzle.description
+          wrapMode: Text.WordWrap
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Text {
+          visible: !root.editorOpen
+          width: parent.width
+          textFormat: Text.PlainText
+          text: strings.t("panel.example") + ":  " + root.puzzle.example
+          wrapMode: Text.WrapAnywhere
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Text {
+          visible: !root.editorOpen && root.hintShown
+          width: parent.width
+          textFormat: Text.PlainText
+          text: strings.t("panel.hint") + ":  " + root.puzzle.hint
+          wrapMode: Text.WordWrap
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Row {
+          visible: !root.editorOpen
+          spacing: Style.space(8)
+          Button {
+            text: root.hintShown ? strings.t("panel.hideHint") : strings.t("panel.showHint")
+            onClicked: root.hintShown = !root.hintShown
+          }
+          Button {
+            text: strings.t("panel.edit")
+            selected: true
+            onClicked: root.openEditor()
+          }
+          Button {
+            text: strings.t("panel.open")
+            onClicked: root.launch()
+          }
+        }
+
+        Text {
+          visible: !root.editorOpen
+          width: parent.width
+          textFormat: Text.PlainText
+          text: strings.t("panel.tests")
+          wrapMode: Text.WordWrap
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          opacity: 0.7
+        }
+
+        Column {
+          visible: root.editorOpen
+          width: parent.width
+          spacing: Style.space(8)
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: root.puzzle.description
+            wrapMode: Text.WordWrap
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+
+          Controls.ScrollView {
+            width: parent.width
+            height: Style.space(300)
+            clip: true
+            background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
+
+            Controls.TextArea {
+              id: editor
+              textFormat: TextEdit.PlainText
+              wrapMode: TextEdit.NoWrap
+              font.family: "JetBrainsMono Nerd Font"
+              font.pixelSize: Style.font.body
+              color: Commons.Color.foreground
+              selectionColor: Commons.Color.accent
+              selectByMouse: true
+              leftPadding: Style.space(10)
+              rightPadding: Style.space(10)
+              topPadding: Style.space(10)
+              bottomPadding: Style.space(10)
+              onTextChanged: if (root.editorOpen && text !== root.savedText) {
+                autosave.restart()
+                root.completions = []
+                completionTimer.restart()
+              }
+              Keys.onPressed: function(event) {
+                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Space) {
+                  root.requestCompletion(true); event.accepted = true
+                } else if (root.completions.length > 0 && event.key === Qt.Key_Down) {
+                  root.selectedCompletion = (root.selectedCompletion + 1) % root.completions.length
+                  event.accepted = true
+                } else if (root.completions.length > 0 && event.key === Qt.Key_Up) {
+                  root.selectedCompletion = (root.selectedCompletion + root.completions.length - 1) % root.completions.length
+                  event.accepted = true
+                } else if (root.completions.length > 0 && (event.key === Qt.Key_Return || event.key === Qt.Key_Tab)) {
+                  root.applyCompletion(root.completions[root.selectedCompletion]); event.accepted = true
+                } else if (root.completions.length > 0 && event.key === Qt.Key_Escape) {
+                  root.completions = []; event.accepted = true
+                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) {
+                  root.saveEditor(); event.accepted = true
+                } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Return) {
+                  root.runTests(); event.accepted = true
+                }
+              }
+            }
+          }
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            text: root.lspStatus !== "" ? root.lspStatus : strings.t("panel.completionShortcut")
+            color: Commons.Color.muted
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+
+          Column {
+            visible: root.completions.length > 0
+            width: parent.width
+            spacing: Style.space(2)
+            Repeater {
+              model: root.completions
+              Button {
+                required property var modelData
+                required property int index
+                width: parent.width
+                leftAlign: true
+                selected: root.selectedCompletion === index
+                text: modelData.label + (modelData.detail ? "  ·  " + modelData.detail : "")
+                onClicked: root.applyCompletion(modelData)
+              }
+            }
+          }
+
+          Row {
+            spacing: Style.space(8)
+            Button { text: strings.t("panel.back"); onClicked: root.leaveEditor() }
+            Button { text: strings.t("panel.save"); onClicked: root.saveEditor() }
+            Button { text: strings.t("panel.run"); selected: true; onClicked: root.runTests() }
+            Button { text: strings.t("panel.open"); onClicked: root.launch() }
+          }
+
+          Text {
+            visible: root.runStatus !== ""
+            textFormat: Text.PlainText
+            text: root.runStatus
+            color: Commons.Color.accent
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+
+          Controls.ScrollView {
+            visible: root.runOutput !== ""
+            width: parent.width
+            height: Style.space(120)
+            clip: true
+            background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
+            Controls.TextArea {
+              text: root.runOutput
+              readOnly: true
+              textFormat: TextEdit.PlainText
+              wrapMode: TextEdit.Wrap
+              font.family: "JetBrainsMono Nerd Font"
+              font.pixelSize: Style.font.body
+              color: Commons.Color.foreground
+            }
+          }
+        }
+      }
+    }
+  }
+}

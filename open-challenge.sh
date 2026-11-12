@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ $# -ge 7 && $# -le 8 ]] || exit 2
+day=$1 level=$2 title=$3 description=$4 example=$5 source=$6 tests=$7
+mode=${8:-code}
+[[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
+case "$level" in beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
+case "$mode" in prepare|code) ;; *) exit 2 ;; esac
+
+project="$HOME/Documents/Daily Rust/$day-$level"
+mkdir -p "$project/src"
+if [[ ! -e "$project/Cargo.toml" ]]; then
+  cat > "$project/Cargo.toml" <<'EOF'
+[package]
+name = "daily_rust"
+version = "0.1.0"
+edition = "2021"
+EOF
+fi
+if [[ ! -e "$project/src/lib.rs" ]]; then
+  printf '%s\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n%s\n}\n' "$source" "$tests" > "$project/src/lib.rs"
+fi
+if [[ ! -e "$project/README.md" ]]; then
+  printf '# %s\n\n%s\n\nExample: %s\n\nRun `cargo test` to check your solution.\n' "$title" "$description" "$example" > "$project/README.md"
+fi
+
+if [[ $mode == prepare ]]; then
+  exit 0
+elif command -v code >/dev/null 2>&1; then
+  code --new-window "$project" >/dev/null 2>&1 &
+elif command -v foot >/dev/null 2>&1; then
+  foot -D "$project" sh -c 'printf "Project: %s\n" "$PWD"; exec "$SHELL"' >/dev/null 2>&1 &
+fi
