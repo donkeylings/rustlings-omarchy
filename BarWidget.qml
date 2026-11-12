@@ -6,7 +6,7 @@ import "Puzzles.js" as Puzzles
 
 BarWidget {
   id: root
-  moduleName: "joonasm.rustling"
+  moduleName: "community.rustling"
 
   property date today: new Date()
   readonly property string level: Puzzles.puzzles[setting("level", "beginner")]
@@ -59,7 +59,7 @@ BarWidget {
   }
 
   ShellIpc {
-    target: "joonasm.rustling"
+    target: "community.rustling"
     function open(): void { root.open() }
     function close(): void { root.close() }
     function toggle(): void { root.toggle() }

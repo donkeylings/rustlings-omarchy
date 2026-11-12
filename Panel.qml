@@ -9,7 +9,7 @@ import "Puzzles.js" as Puzzles
 
 Panel {
   id: root
-  moduleName: "joonasm.rustling"
+  moduleName: "community.rustling"
   manageIpc: false
   property var anchorItem: null
   property var hostWidget: null
@@ -39,7 +39,7 @@ Panel {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   ShellIpc {
-    target: "joonasm.rustling.editor"
+    target: "community.rustling.editor"
     function show(): void { root.open(); root.openEditor() }
     function hide(): void { root.leaveEditor(); root.close() }
   }
