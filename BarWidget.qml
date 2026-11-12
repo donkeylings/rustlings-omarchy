@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Puzzles.js" as Puzzles
@@ -23,7 +24,11 @@ BarWidget {
   }
 
   function setLevel(next) {
-    if (!Puzzles.puzzles[next]) return
+    if (!Puzzles.puzzles[next] || next === root.level) return
+    // Close the built-in editor first so its text is saved to the current
+    // level's project, not written into the next level's project.
+    var panel = panelLoader.item
+    if (panel && panel.editorOpen && !panel.leaveEditor()) return
     var entry = { id: root.moduleName, level: next }
     root.settings = entry
     if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
@@ -58,11 +63,12 @@ BarWidget {
     onLoaded: { root.injectPanel(); Qt.callLater(root.injectPanel) }
   }
 
-  ShellIpc {
+  IpcHandler {
     target: "community.rustling"
     function open(): void { root.open() }
     function close(): void { root.close() }
     function toggle(): void { root.toggle() }
+    function setLevel(level: string): void { root.setLevel(level) }
   }
 
   BarIconButton {

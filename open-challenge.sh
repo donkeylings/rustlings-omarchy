@@ -5,7 +5,7 @@ set -euo pipefail
 day=$1 level=$2 title=$3 description=$4 example=$5 source=$6 tests=$7
 mode=${8:-code}
 [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
-case "$level" in beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
+case "$level" in foundations|beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
 case "$mode" in prepare|code) ;; *) exit 2 ;; esac
 
 project="$HOME/Documents/Daily Rust/$day-$level"

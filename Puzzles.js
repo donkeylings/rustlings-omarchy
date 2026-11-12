@@ -1,10 +1,12 @@
 .pragma library
+.import "Foundations.js" as Foundations
 
 // A fixed local pool. The calendar date and selected level choose a stable
 // puzzle; neither opening the panel nor restarting the shell changes it.
-var levels = ["beginner", "intermediate", "advanced", "pro"]
+var levels = ["foundations", "beginner", "intermediate", "advanced", "pro"]
 
 var puzzles = {
+  foundations: Foundations.lessons,
   beginner: [
     {title:"Sum the evens", description:"Return the sum of all even integers in the slice. An empty slice sums to zero.", example:"sum_evens(&[1, 2, 3, 4]) → 6", hint:"Use iter(), filter(), then sum().", source:"pub fn sum_evens(values: &[i32]) -> i32 {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(sum_evens(&[1, 2, 3, 4]), 6); }\n#[test]\nfn empty() { assert_eq!(sum_evens(&[]), 0); }\n#[test]\nfn negatives() { assert_eq!(sum_evens(&[-4, -3, 2]), -2); }"},
     {title:"Reverse words", description:"Reverse the order of whitespace-separated words, joining them with one space.", example:"reverse_words(\"  rust is fun \" ) → \"fun is rust\"", hint:"split_whitespace() gives you an iterator; collect into a Vec and reverse it.", source:"pub fn reverse_words(input: &str) -> String {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(reverse_words(\"  rust is fun \"), \"fun is rust\"); }\n#[test]\nfn empty() { assert_eq!(reverse_words(\" \"), \"\"); }"},

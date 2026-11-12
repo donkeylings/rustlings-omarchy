@@ -21,6 +21,8 @@ Panel {
   property string savedText: ""
   property string runOutput: ""
   property string runStatus: ""
+  property string saveError: ""
+  property bool saveConfirmed: false
   property bool lspReady: false
   property bool restartLsp: false
   property string lspStatus: ""
@@ -36,16 +38,27 @@ Panel {
   readonly property string testsPath: Qt.resolvedUrl("run-tests.sh").toString().replace(/^file:\/\//, "")
   readonly property string bridgePath: Qt.resolvedUrl("lsp_bridge.py").toString().replace(/^file:\/\//, "")
 
-  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  FileView {
+    id: strings
+    path: Qt.resolvedUrl("i18n/en.json").toString().replace(/^file:\/\//, "")
+    blockLoading: true
+    property var dict: ({})
+    onLoaded: { try { dict = JSON.parse(text()) } catch (e) { dict = {} } }
+    function t(key) { return dict[key] || key }
+  }
 
-  ShellIpc {
+  onLevelChanged: hintShown = false
+  onDayKeyChanged: hintShown = false
+
+  IpcHandler {
     target: "community.rustling.editor"
     function show(): void { root.open(); root.openEditor() }
     function hide(): void { root.leaveEditor(); root.close() }
+    function runTests(): void { root.runTests() }
   }
 
   function open() { today = new Date(); controller.show(); if (editorOpen) startLsp() }
-  function close() { saveEditor(); stopLsp(); controller.hide() }
+  function close() { if (!saveEditor()) return; stopLsp(); controller.hide() }
   function toggle() { opened ? close() : open() }
   function openEditor() {
     if (openingEditor || prepareProc.running) return
@@ -55,11 +68,25 @@ Panel {
     prepareProc.running = true
   }
   function saveEditor() {
-    if (!editorOpen || editor.text === savedText) return
+    if (!editorOpen || editor.text === savedText) return true
+    saveError = ""
+    // FileView skips the write when its buffer already holds this text, which
+    // is the case after a failed save. Resync from disk so the write is retried.
+    if (sourceFile.text() === editor.text) { sourceFile.reload(); sourceFile.waitForJob() }
+    saveConfirmed = false
     sourceFile.setText(editor.text)
+    sourceFile.waitForJob()
+    if (saveError === "" && !saveConfirmed) saveError = "Could not save the puzzle file."
+    if (saveError !== "") { runStatus = saveError; return false }
     savedText = editor.text
+    if (runStatus.indexOf("Could not save") === 0) runStatus = ""
+    return true
   }
-  function leaveEditor() { saveEditor(); stopLsp(); editorOpen = false; runOutput = ""; runStatus = "" }
+  function leaveEditor() {
+    if (!saveEditor()) return false
+    stopLsp(); editorOpen = false; runOutput = ""; runStatus = ""
+    return true
+  }
 
   function startLsp() {
     if (bridgeProc.running) { if (!lspReady) restartLsp = true; return }
@@ -139,14 +166,14 @@ Panel {
   }
   function runTests() {
     if (!editorOpen || testProc.running) return
-    saveEditor()
+    if (!saveEditor()) { runStatus = saveError + " Tests were not started."; return }
     runOutput = ""
     runStatus = "Running tests…"
     testProc.command = [testsPath, dayKey, level]
     testProc.running = true
   }
   function launch() {
-    saveEditor()
+    if (!saveEditor()) return
     Util.execArgv([helperPath, dayKey, level, puzzle.title, puzzle.description, puzzle.example, puzzle.source, puzzle.tests])
     close()
   }
@@ -157,6 +184,9 @@ Panel {
     watchChanges: false
     printErrors: false
     atomicWrites: true
+    blockWrites: true
+    onSaved: root.saveConfirmed = true
+    onSaveFailed: root.saveError = "Could not save the puzzle file."
     onLoaded: {
       if (!root.openingEditor) return
       root.savedText = text()
@@ -193,7 +223,7 @@ Panel {
     onExited: {
       root.lspReady = false
       if (root.restartLsp && root.opened && root.editorOpen) Qt.callLater(root.startLsp)
-      else if (root.opened && root.editorOpen && root.lspStatus === "")
+      else if (root.opened && root.editorOpen)
         root.lspStatus = strings.t("panel.analyzerUnavailable")
     }
   }
@@ -217,7 +247,7 @@ Panel {
     bar: root.bar
     open: root.opened
     centerOnBar: false
-    contentWidth: popup.fittedContentWidth(Style.space(root.editorOpen ? 760 : 480))
+    contentWidth: popup.fittedContentWidth(Style.space(root.editorOpen ? 760 : 600))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Item {
@@ -285,6 +315,22 @@ Panel {
           font.pixelSize: Style.font.body
         }
 
+        Controls.ScrollView {
+          visible: root.level === "foundations"
+          width: parent.width
+          height: Style.space(root.editorOpen ? 105 : 150)
+          clip: true
+          Controls.TextArea {
+            text: root.puzzle.theory || ""
+            readOnly: true
+            textFormat: TextEdit.PlainText
+            wrapMode: TextEdit.Wrap
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+        }
+
         Text {
           visible: !root.editorOpen
           width: parent.width
@@ -297,7 +343,7 @@ Panel {
         }
 
         Text {
-          visible: !root.editorOpen && root.hintShown
+          visible: root.hintShown && (!root.editorOpen || root.level === "foundations")
           width: parent.width
           textFormat: Text.PlainText
           text: strings.t("panel.hint") + ":  " + root.puzzle.hint
@@ -354,12 +400,14 @@ Panel {
 
           Controls.ScrollView {
             width: parent.width
-            height: Style.space(300)
+            height: Style.space(Math.max(100, (root.level === "foundations" ? 260 : 300) -
+              (root.runOutput !== "" ? 120 : 0) - (root.hintShown && root.level === "foundations" ? 60 : 0)))
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
 
             Controls.TextArea {
               id: editor
+              readOnly: testProc.running
               textFormat: TextEdit.PlainText
               wrapMode: TextEdit.NoWrap
               font.family: "JetBrainsMono Nerd Font"
@@ -428,8 +476,13 @@ Panel {
           Row {
             spacing: Style.space(8)
             Button { text: strings.t("panel.back"); onClicked: root.leaveEditor() }
+            Button {
+              visible: root.level === "foundations"
+              text: root.hintShown ? strings.t("panel.hideHint") : strings.t("panel.showHint")
+              onClicked: root.hintShown = !root.hintShown
+            }
             Button { text: strings.t("panel.save"); onClicked: root.saveEditor() }
-            Button { text: strings.t("panel.run"); selected: true; onClicked: root.runTests() }
+            Button { text: strings.t("panel.run"); selected: true; enabled: !testProc.running; onClicked: root.runTests() }
             Button { text: strings.t("panel.open"); onClicked: root.launch() }
           }
 

@@ -10,6 +10,8 @@ import sys
 import threading
 from pathlib import Path
 
+PROJECT_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-(foundations|beginner|intermediate|advanced|pro)")
+
 
 def emit(message):
     print(json.dumps(message, ensure_ascii=False, separators=(",", ":")), flush=True)
@@ -195,7 +197,7 @@ def main():
         return 2
     project = Path(sys.argv[1]).resolve()
     allowed = Path.home() / "Documents/Daily Rust"
-    if project.parent != allowed or not re.fullmatch(r"\d{4}-\d{2}-\d{2}-(beginner|intermediate|advanced|pro)", project.name):
+    if project.parent != allowed or not PROJECT_NAME.fullmatch(project.name):
         return 2
     if not (project / "Cargo.toml").is_file():
         return 2
