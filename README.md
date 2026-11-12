@@ -33,7 +33,7 @@ Rustling looks for `~/.cargo/bin/rust-analyzer` first, then `rust-analyzer` on `
 omarchy plugin add https://github.com/donkeylings/rustling.git --enable
 ```
 
-If you already installed it, use `omarchy plugin update joonasm.rustling`. The plugin ID is `joonasm.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move joonasm.rustling --section center` to place it beside the clock and other center widgets.
+If you already installed it, use `omarchy plugin update community.rustling`. The plugin ID is `community.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move community.rustling --section center` to place it beside the clock and other center widgets.
 
 ## Foundations: daily puzzles from zero
 
@@ -52,7 +52,6 @@ parameters in an unfinished starter are normal.
 Your code is saved in `~/Documents/Daily Rust/<date>-foundations/` and is preserved
 when reopening that day's puzzle. The selected skill level is saved by Omarchy.
 The ten-puzzle catalog rotates by date, not by your completion or learning pace.
-If you already installed it, use `omarchy plugin update community.rustling`. The plugin ID is `community.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move community.rustling --section centerEnd` to place it beside the clock and other center widgets.
 
 ## Use
 
@@ -69,7 +68,7 @@ For a local checkout, link it into Omarchy's user plugin directory:
 ```sh
 ln -s "$PWD" ~/.config/omarchy/plugins/community.rustling
 omarchy-shell shell rescanPlugins
-omarchy plugin enable community.rustling --section centerEnd
+omarchy plugin enable community.rustling --section center
 ```
 
 The link command expects that destination to be empty. If a file change does not hot reload through the link, run `omarchy-shell shell rescanPlugins` or `omarchy restart shell`.

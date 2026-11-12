@@ -41,12 +41,15 @@ Panel {
     id: strings
     path: Qt.resolvedUrl("i18n/en.json").toString().replace(/^file:\/\//, "")
     blockLoading: true
-    function t(key) {
-      try { return JSON.parse(text())[key] || key } catch (e) { return key }
-    }
+    property var dict: ({})
+    onLoaded: { try { dict = JSON.parse(text()) } catch (e) { dict = {} } }
+    function t(key) { return dict[key] || key }
   }
 
-  ShellIpc {
+  onLevelChanged: hintShown = false
+  onDayKeyChanged: hintShown = false
+
+  IpcHandler {
     target: "community.rustling.editor"
     function show(): void { root.open(); root.openEditor() }
     function hide(): void { root.leaveEditor(); root.close() }
@@ -54,7 +57,7 @@ Panel {
   }
 
   function open() { today = new Date(); controller.show(); if (editorOpen) startLsp() }
-  function close() { saveEditor(); stopLsp(); controller.hide() }
+  function close() { if (!saveEditor()) return; stopLsp(); controller.hide() }
   function toggle() { opened ? close() : open() }
   function openEditor() {
     if (openingEditor || prepareProc.running) return
@@ -72,7 +75,11 @@ Panel {
     savedText = editor.text
     return true
   }
-  function leaveEditor() { saveEditor(); stopLsp(); editorOpen = false; runOutput = ""; runStatus = "" }
+  function leaveEditor() {
+    if (!saveEditor()) return false
+    stopLsp(); editorOpen = false; runOutput = ""; runStatus = ""
+    return true
+  }
 
   function startLsp() {
     if (bridgeProc.running) { if (!lspReady) restartLsp = true; return }
@@ -152,14 +159,14 @@ Panel {
   }
   function runTests() {
     if (!editorOpen || testProc.running) return
-    if (!saveEditor()) return
+    if (!saveEditor()) { runStatus = saveError + " Tests were not started."; return }
     runOutput = ""
     runStatus = "Running tests…"
     testProc.command = [testsPath, dayKey, level]
     testProc.running = true
   }
   function launch() {
-    saveEditor()
+    if (!saveEditor()) return
     Util.execArgv([helperPath, dayKey, level, puzzle.title, puzzle.description, puzzle.example, puzzle.source, puzzle.tests])
     close()
   }
@@ -171,7 +178,7 @@ Panel {
     printErrors: false
     atomicWrites: true
     blockWrites: true
-    onSaveFailed: root.saveError = "Could not save the puzzle file. Tests were not started."
+    onSaveFailed: root.saveError = "Could not save the puzzle file."
     onLoaded: {
       if (!root.openingEditor) return
       root.savedText = text()
@@ -386,7 +393,7 @@ Panel {
           Controls.ScrollView {
             width: parent.width
             height: Style.space(Math.max(100, (root.level === "foundations" ? 260 : 300) -
-              (root.runOutput !== "" ? 120 : 0) - (root.hintShown ? 60 : 0)))
+              (root.runOutput !== "" ? 120 : 0) - (root.hintShown && root.level === "foundations" ? 60 : 0)))
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
 
