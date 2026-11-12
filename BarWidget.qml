@@ -7,7 +7,7 @@ import "Puzzles.js" as Puzzles
 
 BarWidget {
   id: root
-  moduleName: "joonasm.rustling"
+  moduleName: "community.rustling"
 
   property date today: new Date()
   readonly property string level: Puzzles.puzzles[setting("level", "beginner")]
@@ -59,8 +59,8 @@ BarWidget {
     onLoaded: { root.injectPanel(); Qt.callLater(root.injectPanel) }
   }
 
-  IpcHandler {
-    target: "joonasm.rustling"
+  ShellIpc {
+    target: "community.rustling"
     function open(): void { root.open() }
     function close(): void { root.close() }
     function toggle(): void { root.toggle() }

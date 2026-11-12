@@ -9,7 +9,7 @@ import "Puzzles.js" as Puzzles
 
 Panel {
   id: root
-  moduleName: "joonasm.rustling"
+  moduleName: "community.rustling"
   manageIpc: false
   property var anchorItem: null
   property var hostWidget: null
@@ -46,8 +46,8 @@ Panel {
     }
   }
 
-  IpcHandler {
-    target: "joonasm.rustling.editor"
+  ShellIpc {
+    target: "community.rustling.editor"
     function show(): void { root.open(); root.openEditor() }
     function hide(): void { root.leaveEditor(); root.close() }
     function runTests(): void { root.runTests() }
