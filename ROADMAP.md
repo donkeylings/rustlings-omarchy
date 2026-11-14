@@ -9,7 +9,7 @@ Rustling has a top-bar widget, an offline daily challenge picker, five selectabl
 ## 1. Make installation and updates dependable
 
 - [ ] Define the supported Omarchy and Quickshell versions and check a fresh install on each supported version.
-- [ ] Document the migration from earlier plugin IDs to `community.rustling` without losing the selected level or puzzle files.
+- [x] Document the migration from earlier plugin IDs to `community.rustling` without losing the selected level or puzzle files.
 - [ ] Make update behavior predictable for both Git installs and linked development checkouts; show the active plugin version in the UI or diagnostics.
 - [ ] Keep the bar usable when Rust, rust-analyzer, or VS Code is absent, with a clear message for each missing optional tool.
 
