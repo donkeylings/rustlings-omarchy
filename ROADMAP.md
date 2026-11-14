@@ -1,0 +1,48 @@
+# Rustling roadmap
+
+This is the development plan for the Omarchy plugin. Milestones are ordered by dependency, not by calendar date. A milestone is done when its acceptance criteria are met and the work is documented in a release note.
+
+## Current state
+
+Rustling has a top-bar widget, an offline daily challenge picker, five selectable levels, a built-in editor with autosave, Cargo test output, and rust-analyzer completion. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. Challenge selection is based on the date, so a level repeats after its pool is exhausted. The local checkout can be linked into Omarchy, though linked files may need a shell restart after a pull.
+
+## 1. Make installation and updates dependable
+
+- [ ] Define the supported Omarchy and Quickshell versions and check a fresh install on each supported version.
+- [ ] Document the migration from earlier plugin IDs to `community.rustling` without losing the selected level or puzzle files.
+- [ ] Make update behavior predictable for both Git installs and linked development checkouts; show the active plugin version in the UI or diagnostics.
+- [ ] Keep the bar usable when Rust, rust-analyzer, or VS Code is absent, with a clear message for each missing optional tool.
+
+**Done when:** a new user can install from Git, open a puzzle, edit, save, and update using the README alone; an existing user can migrate without losing work.
+
+## 2. Build a learning path that progresses
+
+- [ ] Give every puzzle a stable ID and explicit topic, difficulty, prerequisites, and learning goal.
+- [ ] Expand the four non-Foundations levels beyond their current three-challenge loops, covering Rust ownership, borrowing, collections, errors, traits, iterators, concurrency, and practical algorithms in a deliberate order.
+- [ ] Record completion per puzzle after a passing test run, and let users revisit completed puzzles.
+- [ ] Choose the next challenge from the user's progress and chosen level; keep a daily challenge option for users who prefer it.
+- [ ] Let users inspect their path and upcoming topics inside the plugin.
+
+**Done when:** a learner can finish a puzzle, see what they learned, and receive a suitable next challenge without the same short rotation.
+
+## 3. Strengthen the in-bar editor
+
+- [ ] Add Rust syntax highlighting and line numbers that remain readable across Omarchy themes.
+- [ ] Show rust-analyzer diagnostics at the relevant line and provide completion details without covering the code.
+- [ ] Preserve cursor position and unsaved edits across popup close, level changes, shell restarts, and failed saves.
+- [ ] Keep editor, analyzer, and test runner work bounded so a large file or stuck process cannot freeze the shell.
+
+**Done when:** the editor is comfortable for a full small exercise and failures leave the user's source intact.
+
+## 4. Prepare a contributor release
+
+- [ ] Add a contribution guide for puzzles, translations, QML changes, and review expectations.
+- [ ] Decide on a license before inviting external contributions.
+- [ ] Automate manifest validation, puzzle catalog checks, script checks, and focused bridge tests in CI.
+- [ ] Add screenshots or a short demo, a changelog, and a tagged release with installation instructions.
+
+**Done when:** a colleague can install a tagged version and contribute a puzzle or fix through a documented process.
+
+## Working rules
+
+Keep existing dated projects readable when puzzle metadata changes. Preserve the user's source on any save or update failure. Treat code, compiler output, and analyzer responses as untrusted display text in the long-running shell. Add tests where they protect these behaviors or a new learning rule.

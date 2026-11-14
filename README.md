@@ -1,5 +1,7 @@
 # Rustling
 
+See the [development roadmap](ROADMAP.md) for planned milestones and release criteria.
+
 An Omarchy top-bar plugin for a small daily Rust coding challenge. Pick a skill level, read the prompt, then solve it in the built-in editor or open the project in VS Code. The editor saves your work and can run the included tests. Rust code suggestions come from rust-analyzer through a local Language Server Protocol bridge; no VS Code process is needed for them.
 
 The offline catalog has ten zero-level Foundations puzzles and three puzzles at each of four other levels: Beginner, Intermediate, Advanced, and Pro. The challenge is selected by local calendar date and level, so it stays the same throughout the day. Foundations repeats after ten days; the other levels repeat after three days. Projects are stored under `~/Documents/Daily Rust/<date>-<level>/`. Reopening a project preserves its source file.
