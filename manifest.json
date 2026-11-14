@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "id": "community.rustling",
   "name": "Rustling",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "Rustling contributors",
-  "description": "Offline daily Rust coding puzzles by skill level",
+  "description": "Offline Rust puzzles with daily and learning path modes",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Rustling",
-    "description": "A daily Rust challenge from Beginner to Pro",
+    "description": "Daily Rust challenges and a progressing learning path",
     "category": "Development",
     "allowMultiple": false
   }

@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ $# -ge 7 && $# -le 8 ]] || exit 2
+[[ $# -ge 7 && $# -le 9 ]] || exit 2
 day=$1 level=$2 title=$3 description=$4 example=$5 source=$6 tests=$7
 mode=${8:-code}
+puzzle_id=${9:-}
 [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
 case "$level" in foundations|beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
 case "$mode" in prepare|code) ;; *) exit 2 ;; esac
 
-project="$HOME/Documents/Daily Rust/$day-$level"
+if [[ -n $puzzle_id ]]; then
+  [[ $puzzle_id =~ ^[a-z0-9][a-z0-9-]{0,79}$ ]] || exit 2
+  project="$HOME/Documents/Daily Rust/puzzles/$puzzle_id"
+else
+  project="$HOME/Documents/Daily Rust/$day-$level"
+fi
 mkdir -p "$project/src"
 if [[ ! -e "$project/Cargo.toml" ]]; then
   cat > "$project/Cargo.toml" <<'EOF'
