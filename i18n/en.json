@@ -4,6 +4,7 @@
   "panel.title": "Rustling",
   "panel.version": "Version %1",
   "panel.level": "Skill level",
+  "panel.learningGoal": "You'll learn: %1",
   "panel.example": "Example",
   "panel.hint": "Hint",
   "panel.showHint": "Show hint",

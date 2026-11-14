@@ -4,7 +4,7 @@ This is the development plan for the Omarchy plugin. Milestones are ordered by d
 
 ## Current state
 
-Rustling has a top-bar widget, an offline daily challenge picker, five selectable levels, a built-in editor with autosave, Cargo test output, and rust-analyzer completion. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. Challenge selection is based on the date, so a level repeats after its pool is exhausted. The local checkout can be linked into Omarchy, though linked files may need a shell restart after a pull.
+Rustling has a top-bar widget, an offline daily challenge picker, five selectable levels, a built-in editor with autosave, Cargo test output, and rust-analyzer completion. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. Challenge selection is based on the date, so a level repeats after its pool is exhausted. The local checkout can be linked into Omarchy, though linked files may need a shell restart after a pull.
 
 ## 1. Make installation and updates dependable
 
@@ -17,7 +17,7 @@ Rustling has a top-bar widget, an offline daily challenge picker, five selectabl
 
 ## 2. Build a learning path that progresses
 
-- [ ] Give every puzzle a stable ID and explicit topic, difficulty, prerequisites, and learning goal.
+- [x] Give every puzzle a stable ID and explicit topic, difficulty, prerequisites, and learning goal.
 - [ ] Expand the four non-Foundations levels beyond their current three-challenge loops, covering Rust ownership, borrowing, collections, errors, traits, iterators, concurrency, and practical algorithms in a deliberate order.
 - [ ] Record completion per puzzle after a passing test run, and let users revisit completed puzzles.
 - [ ] Choose the next challenge from the user's progress and chosen level; keep a daily challenge option for users who prefer it.
