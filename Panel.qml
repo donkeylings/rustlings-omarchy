@@ -8,6 +8,7 @@ import qs.Ui
 import "Puzzles.js" as Puzzles
 import "EditorSource.js" as EditorSource
 import "RustSyntax.js" as RustSyntax
+import "Progress.js" as Progress
 
 Panel {
   id: root
@@ -35,6 +36,9 @@ Panel {
   })
   property string runOutput: ""
   property string runStatus: ""
+  property var progress: ({completed: {}})
+  property string runningPuzzleId: ""
+  property string runningProjectKey: ""
   property string saveError: ""
   property bool saveConfirmed: false
   property bool lspReady: false
@@ -46,12 +50,36 @@ Panel {
   property int completionSeq: 0
   property int diagnosticErrors: 0
   readonly property string level: hostWidget ? hostWidget.level : "beginner"
-  readonly property var puzzle: Puzzles.puzzleFor(today, level)
+  readonly property string mode: hostWidget ? hostWidget.mode : "daily"
+  readonly property var levelPuzzles: Puzzles.puzzles[level] || Puzzles.puzzles.beginner
+  readonly property var puzzle: mode === "daily" ? Puzzles.puzzleFor(today, level)
+    : Progress.selected(levelPuzzles, hostWidget ? hostWidget.puzzleId : "", progress)
+  readonly property bool puzzleComplete: Progress.completed(progress, puzzle.id)
+  readonly property var nextPuzzle: Progress.next(levelPuzzles, puzzle.id, progress)
+  readonly property int completedCount: Progress.count(progress, levelPuzzles)
   readonly property string dayKey: Puzzles.dateKey(today)
-  readonly property string projectPath: Quickshell.env("HOME") + "/Documents/Daily Rust/" + dayKey + "-" + level
+  readonly property string projectKey: Progress.projectKey(mode, dayKey, level, puzzle, progress)
+  readonly property string projectPuzzleId: projectKey.indexOf("puzzles/") === 0 ? puzzle.id : ""
+  readonly property string projectDay: projectPuzzleId === "" ? projectKey.slice(0, 10) : dayKey
+  readonly property string projectPath: Quickshell.env("HOME") + "/Documents/Daily Rust/" + projectKey
   readonly property string helperPath: Qt.resolvedUrl("open-challenge.sh").toString().replace(/^file:\/\//, "")
   readonly property string testsPath: Qt.resolvedUrl("run-tests.sh").toString().replace(/^file:\/\//, "")
   readonly property string bridgePath: Qt.resolvedUrl("lsp_bridge.py").toString().replace(/^file:\/\//, "")
+  readonly property string progressPath: Qt.resolvedUrl("progress.py").toString().replace(/^file:\/\//, "")
+
+  FileView {
+    id: progressFile
+    path: Quickshell.env("HOME") + "/.local/share/rustling/progress.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      try {
+        var value = JSON.parse(text())
+        root.progress = value && typeof value.completed === "object" && value.completed
+          ? value : {completed: {}}
+      } catch (e) { root.runStatus = "Could not read saved puzzle progress." }
+    }
+  }
 
   FileView {
     id: strings
@@ -77,6 +105,7 @@ Panel {
   }
 
   onLevelChanged: hintShown = false
+  onPuzzleChanged: hintShown = false
   onDayKeyChanged: hintShown = false
   onSyntaxColorsChanged: codeHighlightTimer.restart()
 
@@ -90,11 +119,18 @@ Panel {
   function open() { today = new Date(); controller.show(); if (editorOpen) startLsp() }
   function close() { if (!saveEditor()) return; stopLsp(); controller.hide() }
   function toggle() { opened ? close() : open() }
+  function canSwitchPuzzle() { return !testProc.running && !progressProc.running && !prepareProc.running && !openingEditor }
+  function choosePuzzle(id) { if (hostWidget && canSwitchPuzzle()) hostWidget.setSelection(level, "path", id) }
+  function nextChallenge() { if (nextPuzzle) choosePuzzle(nextPuzzle.id) }
+  function chooseMode(nextMode) {
+    if (hostWidget && canSwitchPuzzle() && nextMode !== mode)
+      hostWidget.setSelection(level, nextMode, "")
+  }
   function openEditor() {
     if (openingEditor || prepareProc.running) return
     openingEditor = true
-    prepareProc.command = [helperPath, dayKey, level, puzzle.title, puzzle.description,
-      puzzle.example, puzzle.source, puzzle.tests, "prepare"]
+    prepareProc.command = [helperPath, projectDay, level, puzzle.title, puzzle.description,
+      puzzle.example, puzzle.source, puzzle.tests, "prepare", projectPuzzleId]
     prepareProc.running = true
   }
   function saveEditor() {
@@ -197,18 +233,20 @@ Panel {
     autosave.restart()
   }
   function runTests() {
-    if (!editorOpen || testProc.running) return
+    if (!editorOpen || testProc.running || progressProc.running) return
     if (!saveEditor()) { runStatus = saveError + " Tests were not started."; return }
     runOutput = ""
     runStatus = "Running tests…"
-    testProc.command = [testsPath, dayKey, level]
+    runningPuzzleId = puzzle.id
+    runningProjectKey = projectKey
+    testProc.command = [testsPath, projectDay, level, projectPuzzleId]
     testProc.running = true
   }
   function launch() {
     if (launchProc.running || !saveEditor()) return
     runStatus = ""
-    launchProc.command = [helperPath, dayKey, level, puzzle.title,
-      puzzle.description, puzzle.example, puzzle.source, puzzle.tests]
+    launchProc.command = [helperPath, projectDay, level, puzzle.title,
+      puzzle.description, puzzle.example, puzzle.source, puzzle.tests, "code", projectPuzzleId]
     launchProc.running = true
   }
 
@@ -250,8 +288,21 @@ Panel {
       onStreamFinished: root.runOutput = String(text || "").slice(-20000)
     }
     onExited: function(exitCode) {
-      root.runStatus = exitCode === 0 ? "Tests passed"
-        : exitCode === 3 ? strings.t("panel.cargoMissing") : "Tests did not pass"
+      if (exitCode === 0) {
+        root.runStatus = "Tests passed · saving progress…"
+        progressProc.command = ["python3", root.progressPath, root.runningPuzzleId, root.runningProjectKey]
+        progressProc.running = true
+      } else root.runStatus = exitCode === 3 ? strings.t("panel.cargoMissing") : "Tests did not pass"
+    }
+  }
+
+  Process {
+    id: progressProc
+    onExited: function(exitCode) {
+      if (exitCode === 0) {
+        progressFile.reload()
+        root.runStatus = "Completed!"
+      } else root.runStatus = "Tests passed, but progress could not be saved. Check ~/.local/share/rustling/."
     }
   }
 
@@ -359,6 +410,69 @@ Panel {
               onClicked: root.hostWidget.setLevel(modelData)
             }
           }
+        }
+
+        Row {
+          visible: !root.editorOpen
+          spacing: Style.space(8)
+          Button { text: "Learning path"; selected: root.mode === "path"; onClicked: root.chooseMode("path") }
+          Button { text: "Daily"; selected: root.mode === "daily"; onClicked: root.chooseMode("daily") }
+        }
+
+        Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: root.completedCount + " / " + root.levelPuzzles.length + " completed in " + strings.t("level." + root.level)
+          color: Commons.Color.muted
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Controls.ScrollView {
+          visible: root.mode === "path" && !root.editorOpen
+          width: parent.width
+          height: Style.space(Math.min(150, 34 * root.levelPuzzles.length))
+          clip: true
+          Column {
+            width: parent.width
+            spacing: Style.space(2)
+            Repeater {
+              model: root.levelPuzzles
+              Button {
+                required property var modelData
+                width: parent.width
+                leftAlign: true
+                selected: root.puzzle.id === modelData.id
+                text: (Progress.completed(root.progress, modelData.id) ? "✓  " : "○  ")
+                  + modelData.title + " · " + modelData.topic
+                onClicked: root.choosePuzzle(modelData.id)
+              }
+            }
+          }
+        }
+
+        Text {
+          visible: root.puzzleComplete
+          textFormat: Text.PlainText
+          text: "✓ Completed"
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Row {
+          visible: root.puzzleComplete && root.nextPuzzle !== null
+          spacing: Style.space(8)
+          Button { text: "Next puzzle: " + (root.nextPuzzle ? root.nextPuzzle.title : ""); selected: true; onClicked: root.nextChallenge() }
+        }
+
+        Text {
+          visible: root.completedCount === root.levelPuzzles.length
+          textFormat: Text.PlainText
+          text: "Level complete. Choose another level or revisit a puzzle above."
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
         }
 
         Text {
@@ -609,7 +723,7 @@ Panel {
               onClicked: root.hintShown = !root.hintShown
             }
             Button { text: strings.t("panel.save"); onClicked: root.saveEditor() }
-            Button { text: strings.t("panel.run"); selected: true; enabled: !testProc.running; onClicked: root.runTests() }
+            Button { text: strings.t("panel.run"); selected: true; enabled: !testProc.running && !progressProc.running; onClicked: root.runTests() }
             Button { text: strings.t("panel.open"); enabled: !launchProc.running; onClicked: root.launch() }
           }
 

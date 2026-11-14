@@ -197,7 +197,10 @@ def main():
         return 2
     project = Path(sys.argv[1]).resolve()
     allowed = Path.home() / "Documents/Daily Rust"
-    if project.parent != allowed or not PROJECT_NAME.fullmatch(project.name):
+    daily = project.parent == allowed and PROJECT_NAME.fullmatch(project.name)
+    learning = (project.parent == allowed / "puzzles"
+                and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", project.name))
+    if not (daily or learning):
         return 2
     if not (project / "Cargo.toml").is_file():
         return 2

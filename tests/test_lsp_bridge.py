@@ -53,6 +53,17 @@ class ProjectNameTests(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout),
                              {"event": "error", "code": "analyzer_missing"})
 
+    def test_learning_project_is_accepted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            project = home / "Documents/Daily Rust/puzzles/beginner-sum-evens"
+            project.mkdir(parents=True)
+            (project / "Cargo.toml").write_text('[package]\nname="test"\nversion="0.1.0"\n')
+            env = dict(os.environ, HOME=str(home), PATH=str(home / "empty-bin"))
+            result = subprocess.run([sys.executable, str(MODULE_PATH), str(project)],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 3)
+
 
 if __name__ == "__main__":
     unittest.main()

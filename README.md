@@ -2,9 +2,9 @@
 
 See the [development roadmap](ROADMAP.md) for planned milestones and release criteria.
 
-An Omarchy top-bar plugin for a small daily Rust coding challenge. Pick a skill level, read the prompt, then solve it in the built-in editor or open the project in VS Code. The editor saves your work and can run the included tests. Rust code suggestions come from rust-analyzer through a local Language Server Protocol bridge; no VS Code process is needed for them.
+An Omarchy top-bar plugin for offline Rust coding challenges. Pick a skill level, choose the learning path or daily puzzle, then solve it in the built-in editor or open the project in VS Code. The editor saves your work and can run the included tests. Rust code suggestions come from rust-analyzer through a local Language Server Protocol bridge; no VS Code process is needed for them.
 
-The offline catalog has ten zero-level Foundations puzzles and three puzzles at each of four other levels: Beginner, Intermediate, Advanced, and Pro. The challenge is selected by local calendar date and level, so it stays the same throughout the day. Foundations repeats after ten days; the other levels repeat after three days. Projects are stored under `~/Documents/Daily Rust/<date>-<level>/`. Reopening a project preserves its source file.
+The offline catalog has ten zero-level Foundations puzzles and three puzzles at each of four other levels: Beginner, Intermediate, Advanced, and Pro. **Learning path** shows the first unfinished puzzle at your chosen level and lets you revisit any puzzle from the list. **Daily** selects by local calendar date and level, so it stays the same throughout the day. Passing tests mark a puzzle complete and offer the next unfinished one. Daily projects remain under `~/Documents/Daily Rust/<date>-<level>/`; new learning path projects live under `~/Documents/Daily Rust/puzzles/<puzzle-id>/`. Progress is saved in `~/.local/share/rustling/progress.json`. Reopening a project preserves its source file.
 
 ## Compatibility
 
@@ -106,13 +106,23 @@ Choose **Solve here**, edit the starter, then press **Run tests**. You only edit
 the function; the supplied tests call it for you. Compiler warnings about unused
 parameters in an unfinished starter are normal.
 
-Your code is saved in `~/Documents/Daily Rust/<date>-foundations/` and is preserved
-when reopening that day's puzzle. The selected skill level is saved by Omarchy.
-The ten-puzzle catalog rotates by date, not by your completion or learning pace.
+In Daily mode, your code is saved in `~/Documents/Daily Rust/<date>-foundations/`
+and is preserved when reopening that day's puzzle. The selected skill level and
+mode are saved by Omarchy. In Learning path mode, puzzles advance from your
+saved completion; the ten-puzzle Foundations catalog no longer needs a date
+change to reach its next lesson.
 
 ## Use
 
 Click the Rust logo on the bar, choose your level, and select **Solve here**. The editor autosaves. Press **Ctrl+Space** for Rust suggestions, use the arrow keys to select one, and press **Enter** to insert it. **Ctrl+S** saves; **Ctrl+Enter** runs `cargo test`. The Run tests button uses offline Cargo mode and stops after 30 seconds.
+
+When tests pass, Rustling saves completion for that puzzle and shows **Next
+puzzle**. It opens the next unfinished puzzle at the selected level, even on the
+same day. **Learning path** lists the level's puzzles with completion marks and
+topics; select one to revisit it. **Daily** stays available, and a puzzle first
+finished there reopens its original dated project when you revisit it from the
+path. Finishing all puzzles at a level shows a completion message; you can
+switch levels or revisit a solution.
 
 The built-in editor colors Rust keywords, types, strings, comments, numbers, and
 macros, with line numbers beside the code. It shows only the source you edit.
@@ -123,15 +133,14 @@ preserves it when saving your source. No existing project files are rewritten
 just to open them.
 
 Each puzzle shows a short learning goal. The catalog also records a stable ID,
-topic, difficulty, and prerequisite puzzle IDs for the planned learning path.
-The daily date-based selection is unchanged, and existing dated project files
-remain readable.
+topic, difficulty, and prerequisite puzzle IDs. The daily date-based option
+remains available, and existing dated project files remain readable.
 
-**Open in VS Code** opens the same dated project. If VS Code is unavailable and Foot is installed, the button opens a terminal in that project instead.
+**Open in VS Code** opens the selected puzzle project. If VS Code is unavailable and Foot is installed, the button opens a terminal in that project instead.
 
 ## Develop
 
-The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
+The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog and `Progress.js` selects the next puzzle. `progress.py` saves passing results. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
 
 For a local checkout, link it into Omarchy's user plugin directory:
 

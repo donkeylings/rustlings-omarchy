@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Puzzles.js" as Puzzles
+import "Progress.js" as Progress
 
 BarWidget {
   id: root
@@ -12,7 +13,8 @@ BarWidget {
   property date today: new Date()
   readonly property string level: Puzzles.puzzles[setting("level", "beginner")]
     ? setting("level", "beginner") : "beginner"
-  readonly property var puzzle: Puzzles.puzzleFor(today, level)
+  readonly property string mode: setting("mode", "daily") === "path" ? "path" : "daily"
+  readonly property string puzzleId: setting("puzzleId", "")
 
   function injectPanel() {
     var target = panelLoader.item
@@ -23,17 +25,27 @@ BarWidget {
     target.hostWidget = root
   }
 
-  function setLevel(next) {
-    if (!Puzzles.puzzles[next] || next === root.level) return
+  function setSelection(nextLevel, nextMode, nextPuzzleId) {
+    if (!Puzzles.puzzles[nextLevel] || (nextMode !== "daily" && nextMode !== "path")) return false
     // Close the built-in editor first so its text is saved to the current
     // level's project, not written into the next level's project.
     var panel = panelLoader.item
-    if (panel && panel.editorOpen && !panel.leaveEditor()) return
-    var entry = { id: root.moduleName, level: next }
+    if (panel && !panel.canSwitchPuzzle()) return false
+    if (panel && panel.editorOpen && !panel.leaveEditor()) return false
+    var chosenId = nextPuzzleId || ""
+    if (nextMode === "path" && chosenId === "")
+      chosenId = Progress.selected(Puzzles.puzzles[nextLevel], "", panel ? panel.progress : {}).id
+    var entry = { id: root.moduleName, level: nextLevel, mode: nextMode, puzzleId: chosenId }
     root.settings = entry
     if (root.bar && root.bar.shell && typeof root.bar.shell.updateEntryInline === "function")
       root.bar.shell.updateEntryInline(root.moduleName, entry)
     injectPanel()
+    return true
+  }
+
+  function setLevel(next) {
+    if (!Puzzles.puzzles[next] || next === root.level) return
+    setSelection(next, mode, "")
   }
 
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened : false

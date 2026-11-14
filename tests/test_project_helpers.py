@@ -48,6 +48,25 @@ class ProjectHelperTests(unittest.TestCase):
             self.assertEqual(self.prepare(level=level).returncode, 0)
             self.assertTrue((self.home / f'Documents/Daily Rust/2026-11-12-{level}/src/lib.rs').exists())
 
+    def test_learning_path_uses_separate_project_per_puzzle(self):
+        for puzzle_id in ('beginner-sum-evens', 'beginner-reverse-words'):
+            result = subprocess.run(['bash', str(ROOT / 'open-challenge.sh'), '2026-11-12',
+                                     'beginner', 'Title', 'Description', 'Example',
+                                     'pub fn answer() -> i32 { 42 }',
+                                     '#[test]\nfn answer_test() { assert_eq!(answer(), 42); }',
+                                     'prepare', puzzle_id], env=self.env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((self.home / f'Documents/Daily Rust/puzzles/{puzzle_id}/tests/puzzle.rs').exists())
+
+    def test_runner_refuses_project_without_tests(self):
+        self.assertEqual(self.prepare().returncode, 0)
+        project = self.home / 'Documents/Daily Rust/2026-11-12-foundations'
+        (project / 'tests/puzzle.rs').unlink()
+        result = subprocess.run(['bash', str(ROOT / 'run-tests.sh'), '2026-11-12', 'foundations'],
+                                env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('Puzzle tests are missing', result.stdout)
+
     def test_invalid_project_keys_rejected_by_both_helpers(self):
         for day, level in [('2026-11-12', '../escape'), ('2026-11-12', ''),
                            ('2026-11-12', '/tmp/escape'), ('2026-11-12', 'x;touch bad'),
