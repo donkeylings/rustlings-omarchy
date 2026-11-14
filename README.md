@@ -8,10 +8,23 @@ The offline catalog has ten zero-level Foundations puzzles and three puzzles at 
 
 ## Compatibility
 
-The UI has been exercised on Omarchy 4.0.6-1 with Quickshell
-0.3.2.r7.g2b4501a-1. The widget uses `IpcHandler` from `Quickshell.Io` and reads
-its bundled English strings with `FileView`; it does not require `ShellIpc` or
-`Commons.Translations`. Other Omarchy versions have not been verified.
+The supported baseline is **Omarchy 4.5.0-3 with its Quickshell 0.3.2**
+(revision `2b4501a282689792b62e94f3fb30d8f512324fe6`). On this combination,
+a fresh `omarchy plugin add` from SSH passes plugin validation, offline project
+creation, Cargo tests, and progress saving with
+`bash tests/fresh_install_smoke.sh`.
+The running Omarchy shell also discovers `community.rustling` as an enabled bar
+widget. The UI was previously exercised on Omarchy 4.0.6-1 with Quickshell
+0.3.2, but that older combination has not been freshly checked against this
+release. Other versions are unverified.
+
+The widget uses `IpcHandler` from `Quickshell.Io` and reads its bundled English
+strings with `FileView`; it does not require `ShellIpc` or
+`Commons.Translations`.
+
+The smoke test installs into a disposable home and removes it afterward. It
+requires SSH read access to this private repository and Cargo for the test run;
+it does not add a second widget to your real bar.
 
 ## Requirements
 
@@ -38,10 +51,14 @@ neither external program is installed, the popup points back to **Solve here**.
 ## Install from Git
 
 ```sh
-omarchy plugin add https://github.com/donkeylings/rustling.git --enable
+omarchy plugin add git@github.com:donkeylings/rustling.git --enable
 ```
 
-The plugin ID is `community.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move community.rustling --section center` to place it beside the clock and other center widgets.
+The repository is private, so install with a GitHub account that has access and
+an SSH key registered with that account. The plugin ID is
+`community.rustling`. Omarchy places it on the bar when enabled; use
+`omarchy bar move community.rustling --section center` to place it beside the
+clock and other center widgets.
 
 ### Update and check the active version
 
@@ -78,7 +95,7 @@ and run the included migration helper from this repository (skip the first
 command if `community.rustling` is already installed):
 
 ```sh
-omarchy plugin add https://github.com/donkeylings/rustling.git
+omarchy plugin add git@github.com:donkeylings/rustling.git
 python3 migrate-plugin-id.py --old-id YOUR_OLD_PLUGIN_ID
 omarchy restart shell
 ```
@@ -146,7 +163,7 @@ For a working copy, clone this repository separately from the installed plugin.
 Install the plugin with Omarchy's command:
 
 ```sh
-omarchy plugin add https://github.com/donkeylings/rustling.git --enable
+omarchy plugin add git@github.com:donkeylings/rustling.git --enable
 ```
 
 Omarchy's plugin validator rejects symlinked plugin folders. After a change is
@@ -194,4 +211,5 @@ node tests/test_foundations.cjs
 node tests/test_editor_source.cjs
 node tests/test_rust_syntax.cjs
 bash -n open-challenge.sh run-tests.sh
+bash tests/fresh_install_smoke.sh
 ```
