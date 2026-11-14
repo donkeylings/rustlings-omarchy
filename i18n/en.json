@@ -2,6 +2,7 @@
   "level.foundations": "Foundations",
   "bar.title": "Rustling",
   "panel.title": "Rustling",
+  "panel.version": "Version %1",
   "panel.level": "Skill level",
   "panel.example": "Example",
   "panel.hint": "Hint",
