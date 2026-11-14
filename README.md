@@ -114,6 +114,14 @@ The ten-puzzle catalog rotates by date, not by your completion or learning pace.
 
 Click the Rust logo on the bar, choose your level, and select **Solve here**. The editor autosaves. Press **Ctrl+Space** for Rust suggestions, use the arrow keys to select one, and press **Enter** to insert it. **Ctrl+S** saves; **Ctrl+Enter** runs `cargo test`. The Run tests button uses offline Cargo mode and stops after 30 seconds.
 
+The built-in editor colors Rust keywords, types, strings, comments, numbers, and
+macros, with line numbers beside the code. It shows only the source you edit.
+New projects keep their tests separately in `tests/puzzle.rs` so `cargo test`
+can run them in the background. Older dated projects with generated inline
+tests still work: Rustling hides that test block in the built-in editor and
+preserves it when saving your source. No existing project files are rewritten
+just to open them.
+
 Each puzzle shows a short learning goal. The catalog also records a stable ID,
 topic, difficulty, and prerequisite puzzle IDs for the planned learning path.
 The daily date-based selection is unchanged, and existing dated project files
@@ -123,7 +131,7 @@ remain readable.
 
 ## Develop
 
-The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
+The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
 
 For a local checkout, link it into Omarchy's user plugin directory:
 
@@ -150,5 +158,7 @@ or reuse an ID: future progress records will refer to it. Keep UI labels in
 omarchy plugin validate .
 python -m unittest discover -s tests
 node tests/test_foundations.cjs
+node tests/test_editor_source.cjs
+node tests/test_rust_syntax.cjs
 bash -n open-challenge.sh run-tests.sh
 ```

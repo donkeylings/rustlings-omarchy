@@ -4,7 +4,7 @@ This is the development plan for the Omarchy plugin. Milestones are ordered by d
 
 ## Current state
 
-Rustling has a top-bar widget, an offline daily challenge picker, five selectable levels, a built-in editor with autosave, Cargo test output, and rust-analyzer completion. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. Challenge selection is based on the date, so a level repeats after its pool is exhausted. The local checkout can be linked into Omarchy, though linked files may need a shell restart after a pull.
+Rustling has a top-bar widget, an offline daily challenge picker, five selectable levels, a built-in editor with syntax colors and line numbers, Cargo test output, and rust-analyzer completion. The editor hides puzzle tests while keeping them available to the test runner. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. Challenge selection is based on the date, so a level repeats after its pool is exhausted. The local checkout can be linked into Omarchy, though linked files may need a shell restart after a pull.
 
 ## 1. Make installation and updates dependable
 
@@ -27,7 +27,7 @@ Rustling has a top-bar widget, an offline daily challenge picker, five selectabl
 
 ## 3. Strengthen the in-bar editor
 
-- [ ] Add Rust syntax highlighting and line numbers that remain readable across Omarchy themes.
+- [x] Add Rust syntax highlighting and line numbers that remain readable across Omarchy themes.
 - [ ] Show rust-analyzer diagnostics at the relevant line and provide completion details without covering the code.
 - [ ] Preserve cursor position and unsaved edits across popup close, level changes, shell restarts, and failed saves.
 - [ ] Keep editor, analyzer, and test runner work bounded so a large file or stuck process cannot freeze the shell.

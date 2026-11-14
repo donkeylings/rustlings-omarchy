@@ -6,6 +6,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Puzzles.js" as Puzzles
+import "EditorSource.js" as EditorSource
+import "RustSyntax.js" as RustSyntax
 
 Panel {
   id: root
@@ -19,6 +21,18 @@ Panel {
   property bool editorOpen: false
   property bool openingEditor: false
   property string savedText: ""
+  property string hiddenTests: ""
+  property string highlightedHtml: ""
+  property string lineNumberText: ""
+  readonly property bool lightCodeTheme: Commons.Color.background.hslLightness > 0.5
+  readonly property var syntaxColors: ({
+    keyword: lightCodeTheme ? "#5b21b6" : "#c4b5fd",
+    type: lightCodeTheme ? "#1d4ed8" : "#93c5fd",
+    string: lightCodeTheme ? "#166534" : "#86efac",
+    number: lightCodeTheme ? "#9a3412" : "#fdba74",
+    comment: lightCodeTheme ? "#596170" : "#9ca3af",
+    macro: lightCodeTheme ? "#92400e" : "#fbbf24",
+  })
   property string runOutput: ""
   property string runStatus: ""
   property string saveError: ""
@@ -64,6 +78,7 @@ Panel {
 
   onLevelChanged: hintShown = false
   onDayKeyChanged: hintShown = false
+  onSyntaxColorsChanged: codeHighlightTimer.restart()
 
   IpcHandler {
     target: "community.rustling.editor"
@@ -87,9 +102,10 @@ Panel {
     saveError = ""
     // FileView skips the write when its buffer already holds this text, which
     // is the case after a failed save. Resync from disk so the write is retried.
-    if (sourceFile.text() === editor.text) { sourceFile.reload(); sourceFile.waitForJob() }
+    var fullText = EditorSource.join(editor.text, hiddenTests)
+    if (sourceFile.text() === fullText) { sourceFile.reload(); sourceFile.waitForJob() }
     saveConfirmed = false
-    sourceFile.setText(editor.text)
+    sourceFile.setText(fullText)
     sourceFile.waitForJob()
     if (saveError === "" && !saveConfirmed) saveError = "Could not save the puzzle file."
     if (saveError !== "") { runStatus = saveError; return false }
@@ -207,7 +223,9 @@ Panel {
     onSaveFailed: root.saveError = "Could not save the puzzle file."
     onLoaded: {
       if (!root.openingEditor) return
-      root.savedText = text()
+      var parts = EditorSource.split(text())
+      root.savedText = parts.source
+      root.hiddenTests = parts.hiddenTests
       editor.text = root.savedText
       root.editorOpen = true
       root.openingEditor = false
@@ -256,6 +274,15 @@ Panel {
       if (root.restartLsp && root.opened && root.editorOpen) Qt.callLater(root.startLsp)
       else if (root.opened && root.editorOpen && root.lspStatus !== strings.t("panel.analyzerMissing"))
         root.lspStatus = strings.t("panel.analyzerUnavailable")
+    }
+  }
+
+  Timer {
+    id: codeHighlightTimer
+    interval: 80
+    onTriggered: {
+      root.highlightedHtml = RustSyntax.toHtml(editor.text, root.syntaxColors)
+      root.lineNumberText = RustSyntax.lineNumbers(editor.text)
     }
   }
 
@@ -463,17 +490,66 @@ Panel {
               wrapMode: TextEdit.NoWrap
               font.family: "JetBrainsMono Nerd Font"
               font.pixelSize: Style.font.body
-              color: Commons.Color.foreground
-              selectionColor: Commons.Color.accent
+              color: root.highlightedHtml === "" ? Commons.Color.foreground : "transparent"
+              selectionColor: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g,
+                Commons.Color.accent.b, 0.28)
+              selectedTextColor: "transparent"
+              cursorDelegate: Rectangle { width: Style.space(2); color: Commons.Color.accent }
               selectByMouse: true
-              leftPadding: Style.space(10)
+              leftPadding: Style.space(48)
               rightPadding: Style.space(10)
               topPadding: Style.space(10)
               bottomPadding: Style.space(10)
-              onTextChanged: if (root.editorOpen && text !== root.savedText) {
-                autosave.restart()
-                root.completions = []
-                completionTimer.restart()
+              background: Rectangle {
+                color: Commons.Color.background
+
+                TextEdit {
+                  anchors.fill: parent
+                  readOnly: true
+                  textFormat: TextEdit.RichText
+                  wrapMode: TextEdit.NoWrap
+                  text: root.highlightedHtml
+                  font.family: editor.font.family
+                  font.pixelSize: editor.font.pixelSize
+                  color: Commons.Color.foreground
+                  leftPadding: editor.leftPadding
+                  rightPadding: editor.rightPadding
+                  topPadding: editor.topPadding
+                  bottomPadding: editor.bottomPadding
+                }
+
+                TextEdit {
+                  x: 0
+                  y: 0
+                  width: Style.space(39)
+                  height: parent.height
+                  readOnly: true
+                  textFormat: TextEdit.PlainText
+                  wrapMode: TextEdit.NoWrap
+                  text: root.lineNumberText
+                  font.family: editor.font.family
+                  font.pixelSize: editor.font.pixelSize
+                  color: root.lightCodeTheme ? "#4b5563" : "#aab4c0"
+                  horizontalAlignment: Text.AlignRight
+                  rightPadding: Style.space(5)
+                  topPadding: editor.topPadding
+                }
+
+                Rectangle {
+                  x: Style.space(42)
+                  width: 1
+                  height: parent.height
+                  color: root.lightCodeTheme ? "#4b5563" : "#aab4c0"
+                  opacity: 0.45
+                }
+              }
+              onTextChanged: {
+                codeHighlightTimer.restart()
+                if (root.editorOpen && text !== root.savedText) {
+                  autosave.restart()
+                  root.completions = []
+                  completionTimer.restart()
+                }
               }
               Keys.onPressed: function(event) {
                 if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Space) {
