@@ -19,7 +19,11 @@ edition = "2021"
 EOF
 fi
 if [[ ! -e "$project/src/lib.rs" ]]; then
-  printf '%s\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n%s\n}\n' "$source" "$tests" > "$project/src/lib.rs"
+  mkdir -p "$project/tests"
+  if [[ ! -e "$project/tests/puzzle.rs" ]]; then
+    printf 'use daily_rust::*;\n\n%s\n' "$tests" > "$project/tests/puzzle.rs"
+  fi
+  printf '%s\n' "$source" > "$project/src/lib.rs"
 fi
 if [[ ! -e "$project/README.md" ]]; then
   printf '# %s\n\n%s\n\nExample: %s\n\nRun `cargo test` to check your solution.\n' "$title" "$description" "$example" > "$project/README.md"

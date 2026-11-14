@@ -26,10 +26,22 @@ class ProjectHelperTests(unittest.TestCase):
         project = self.home / 'Documents/Daily Rust/2026-11-12-foundations'
         self.assertTrue((project / 'Cargo.toml').is_file())
         source = project / 'src/lib.rs'
-        self.assertIn('answer_test', source.read_text())
+        self.assertNotIn('#[cfg(test)]', source.read_text())
+        self.assertIn('answer_test', (project / 'tests/puzzle.rs').read_text())
         source.write_text('my saved work')
         self.assertEqual(self.prepare(source='new starter').returncode, 0)
         self.assertEqual(source.read_text(), 'my saved work')
+
+    def test_legacy_inline_tests_are_not_replaced_or_duplicated(self):
+        self.assertEqual(self.prepare().returncode, 0)
+        project = self.home / 'Documents/Daily Rust/2026-11-12-foundations'
+        source = project / 'src/lib.rs'
+        legacy = 'pub fn answer() -> i32 { 42 }\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n#[test]\nfn old_test() { assert_eq!(answer(), 42); }\n}\n'
+        source.write_text(legacy)
+        (project / 'tests/puzzle.rs').unlink()
+        self.assertEqual(self.prepare(source='new starter').returncode, 0)
+        self.assertEqual(source.read_text(), legacy)
+        self.assertFalse((project / 'tests/puzzle.rs').exists())
 
     def test_other_levels_unchanged_and_independent(self):
         for level in ['foundations', 'beginner', 'intermediate', 'advanced', 'pro']:
