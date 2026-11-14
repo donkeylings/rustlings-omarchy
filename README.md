@@ -142,15 +142,39 @@ remains available, and existing dated project files remain readable.
 
 The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog and `Progress.js` selects the next puzzle. `progress.py` saves passing results. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
 
-For a local checkout, link it into Omarchy's user plugin directory:
+For a working copy, clone this repository separately from the installed plugin.
+Install the plugin with Omarchy's command:
 
 ```sh
-ln -s "$PWD" ~/.config/omarchy/plugins/community.rustling
-omarchy-shell shell rescanPlugins
-omarchy plugin enable community.rustling --section center
+omarchy plugin add https://github.com/donkeylings/rustling.git --enable
 ```
 
-The link command expects that destination to be empty. Omarchy does not watch files behind the link, and `omarchy-shell shell rescanPlugins` keeps cached QML, so run `omarchy restart shell` after editing QML files.
+Omarchy's plugin validator rejects symlinked plugin folders. After a change is
+merged, use `omarchy plugin update community.rustling` to update the installed
+checkout and `omarchy restart shell` if QML changes are not picked up.
+
+### GitHub App identity for automation
+
+Maintainers can use `tools/github_app.py` to commit, push, and open pull
+requests as a dedicated GitHub App. Put its private key outside this repository
+with owner-only permissions and create `~/.config/rustling-agent/config.json`:
+
+```json
+{
+  "app_id": 5761580,
+  "owner": "donkeylings",
+  "repo": "rustling",
+  "key_file": "~/.local/share/rustling-agent/github-app.pem"
+}
+```
+
+Keep the key and config files readable only by your user. The helper requests
+short-lived installation tokens and never saves them to Git configuration.
+Run `python3 tools/github_app.py status` to check the installation. From an
+isolated feature branch, use `python3 tools/github_app.py commit -m "Message"`,
+`python3 tools/github_app.py push`, and `python3 tools/github_app.py gh pr create ...`.
+The helper refuses to push `main`; normal Git and `gh` commands keep using
+your own account.
 
 Add a puzzle in the appropriate level array in `Puzzles.js`. Each entry needs a
 unique, permanent `id`, a `topic`, a `difficulty` matching its level, a
