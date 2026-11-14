@@ -29,6 +29,12 @@ rustup component add rust-analyzer rust-src
 
 Rustling looks for `~/.cargo/bin/rust-analyzer` first, then `rust-analyzer` on `PATH`. It does not download anything while running.
 
+The bar and built-in editor work without Rust, rust-analyzer, or an external
+editor. Without Cargo, **Run tests** explains that Rust is needed; without
+rust-analyzer, the editor says why suggestions are unavailable. If VS Code is
+missing, **Open in VS Code** opens Foot instead and explains the fallback. If
+neither external program is installed, the popup points back to **Solve here**.
+
 ## Install from Git
 
 ```sh

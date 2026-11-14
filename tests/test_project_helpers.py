@@ -68,6 +68,43 @@ class ProjectHelperTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn('Open the editor first', result.stdout)
 
+    def test_missing_cargo_reports_install_hint(self):
+        self.assertEqual(self.prepare().returncode, 0)
+        env = dict(self.env, PATH=str(self.home / 'empty-bin'))
+        result = subprocess.run(['/usr/bin/bash', str(ROOT / 'run-tests.sh'),
+                                 '2026-11-12', 'foundations'],
+                                env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 3)
+        self.assertIn('Cargo is not installed', result.stdout)
+
+    def test_missing_external_editors_reports_builtin_option(self):
+        self.assertEqual(self.prepare().returncode, 0)
+        bindir = self.home / 'minimal-bin'
+        bindir.mkdir()
+        (bindir / 'mkdir').symlink_to('/usr/bin/mkdir')
+        env = dict(self.env, PATH=str(bindir))
+        result = subprocess.run(['/usr/bin/bash', str(ROOT / 'open-challenge.sh'),
+                                 '2026-11-12', 'foundations', 'Title', 'Description',
+                                 'Example', 'source', 'tests'],
+                                env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 11)
+        self.assertIn('Use Solve here', result.stdout)
+
+    def test_foot_fallback_has_distinct_status(self):
+        self.assertEqual(self.prepare().returncode, 0)
+        bindir = self.home / 'minimal-bin'
+        bindir.mkdir()
+        (bindir / 'mkdir').symlink_to('/usr/bin/mkdir')
+        foot = bindir / 'foot'
+        foot.write_text('#!/usr/bin/sh\nexit 0\n')
+        foot.chmod(0o755)
+        env = dict(self.env, PATH=str(bindir))
+        result = subprocess.run(['/usr/bin/bash', str(ROOT / 'open-challenge.sh'),
+                                 '2026-11-12', 'foundations', 'Title', 'Description',
+                                 'Example', 'source', 'tests'],
+                                env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 10)
+
 
 if __name__ == '__main__':
     unittest.main()

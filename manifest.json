@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "community.rustling",
   "name": "Rustling",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "author": "Rustling contributors",
   "description": "Offline daily Rust coding puzzles by skill level",
   "kinds": ["bar-widget"],

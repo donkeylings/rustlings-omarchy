@@ -31,4 +31,8 @@ elif command -v code >/dev/null 2>&1; then
   code --new-window "$project" >/dev/null 2>&1 &
 elif command -v foot >/dev/null 2>&1; then
   foot -D "$project" sh -c 'printf "Project: %s\n" "$PWD"; exec "$SHELL"' >/dev/null 2>&1 &
+  exit 10 # Opened Foot because VS Code is unavailable.
+else
+  printf 'Neither VS Code nor Foot is installed. Use Solve here in Rustling.\n'
+  exit 11
 fi

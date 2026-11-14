@@ -17,7 +17,7 @@ elif command -v cargo >/dev/null 2>&1; then
   cargo_bin=$(command -v cargo)
 else
   printf 'Cargo is not installed. Run `omarchy pkg add rust` in a terminal, then try again.\n'
-  exit 2
+  exit 3
 fi
 
 result=$(mktemp)

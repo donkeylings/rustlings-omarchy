@@ -1,4 +1,9 @@
 import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -34,6 +39,19 @@ class ProjectNameTests(unittest.TestCase):
     def test_unknown_names_are_rejected(self):
         for name in ["foundations", "2026-11-12-expert", "2026-11-12-foundations/..", "x2026-11-12-pro"]:
             self.assertIsNone(bridge.PROJECT_NAME.fullmatch(name), name)
+
+    def test_missing_analyzer_emits_specific_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            project = home / "Documents/Daily Rust/2026-11-12-foundations"
+            project.mkdir(parents=True)
+            (project / "Cargo.toml").write_text('[package]\nname="test"\nversion="0.1.0"\n')
+            env = dict(os.environ, HOME=str(home), PATH=str(home / "empty-bin"))
+            result = subprocess.run([sys.executable, str(MODULE_PATH), str(project)],
+                                    env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 3)
+            self.assertEqual(json.loads(result.stdout),
+                             {"event": "error", "code": "analyzer_missing"})
 
 
 if __name__ == "__main__":

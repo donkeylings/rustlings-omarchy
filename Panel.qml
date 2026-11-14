@@ -132,7 +132,8 @@ Panel {
       diagnosticErrors = Number(message.errors) || 0
     } else if (message.event === "error" || message.event === "stopped") {
       lspReady = false
-      lspStatus = strings.t("panel.analyzerUnavailable")
+      lspStatus = message.code === "analyzer_missing"
+        ? strings.t("panel.analyzerMissing") : strings.t("panel.analyzerUnavailable")
       completions = []
     }
   }
@@ -188,9 +189,11 @@ Panel {
     testProc.running = true
   }
   function launch() {
-    if (!saveEditor()) return
-    Util.execArgv([helperPath, dayKey, level, puzzle.title, puzzle.description, puzzle.example, puzzle.source, puzzle.tests])
-    close()
+    if (launchProc.running || !saveEditor()) return
+    runStatus = ""
+    launchProc.command = [helperPath, dayKey, level, puzzle.title,
+      puzzle.description, puzzle.example, puzzle.source, puzzle.tests]
+    launchProc.running = true
   }
 
   FileView {
@@ -228,7 +231,20 @@ Panel {
       waitForEnd: true
       onStreamFinished: root.runOutput = String(text || "").slice(-20000)
     }
-    onExited: function(exitCode) { root.runStatus = exitCode === 0 ? "Tests passed" : "Tests did not pass" }
+    onExited: function(exitCode) {
+      root.runStatus = exitCode === 0 ? "Tests passed"
+        : exitCode === 3 ? strings.t("panel.cargoMissing") : "Tests did not pass"
+    }
+  }
+
+  Process {
+    id: launchProc
+    onExited: function(exitCode) {
+      if (exitCode === 0) root.close()
+      else if (exitCode === 10) root.runStatus = strings.t("panel.vscodeMissing")
+      else if (exitCode === 11) root.runStatus = strings.t("panel.externalMissing")
+      else root.runStatus = strings.t("panel.externalFailed")
+    }
   }
 
   Process {
@@ -238,7 +254,7 @@ Panel {
     onExited: {
       root.lspReady = false
       if (root.restartLsp && root.opened && root.editorOpen) Qt.callLater(root.startLsp)
-      else if (root.opened && root.editorOpen)
+      else if (root.opened && root.editorOpen && root.lspStatus !== strings.t("panel.analyzerMissing"))
         root.lspStatus = strings.t("panel.analyzerUnavailable")
     }
   }
@@ -391,6 +407,7 @@ Panel {
           }
           Button {
             text: strings.t("panel.open")
+            enabled: !launchProc.running
             onClicked: root.launch()
           }
         }
@@ -507,16 +524,7 @@ Panel {
             }
             Button { text: strings.t("panel.save"); onClicked: root.saveEditor() }
             Button { text: strings.t("panel.run"); selected: true; enabled: !testProc.running; onClicked: root.runTests() }
-            Button { text: strings.t("panel.open"); onClicked: root.launch() }
-          }
-
-          Text {
-            visible: root.runStatus !== ""
-            textFormat: Text.PlainText
-            text: root.runStatus
-            color: Commons.Color.accent
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
+            Button { text: strings.t("panel.open"); enabled: !launchProc.running; onClicked: root.launch() }
           }
 
           Controls.ScrollView {
@@ -535,6 +543,15 @@ Panel {
               color: Commons.Color.foreground
             }
           }
+        }
+
+        Text {
+          visible: root.runStatus !== ""
+          textFormat: Text.PlainText
+          text: root.runStatus
+          color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
         }
       }
     }

@@ -201,7 +201,11 @@ def main():
         return 2
     if not (project / "Cargo.toml").is_file():
         return 2
-    bridge = Bridge(project)
+    try:
+        bridge = Bridge(project)
+    except FileNotFoundError:
+        emit({"event": "error", "code": "analyzer_missing"})
+        return 3
     try:
         for line in sys.stdin:
             if len(line) > 1_000_000:
