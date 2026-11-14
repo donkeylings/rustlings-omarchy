@@ -37,6 +37,28 @@ omarchy plugin add https://github.com/donkeylings/rustling.git --enable
 
 If you already installed it, use `omarchy plugin update community.rustling`. The plugin ID is `community.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move community.rustling --section center` to place it beside the clock and other center widgets.
 
+### Migrate an older plugin ID
+
+If your bar still uses an older Rustling plugin ID, find that ID in
+`~/.config/omarchy/shell.json` under `bar.layout`. Install the current plugin
+and run the included migration helper from this repository (skip the first
+command if `community.rustling` is already installed):
+
+```sh
+omarchy plugin add https://github.com/donkeylings/rustling.git
+python3 migrate-plugin-id.py --old-id YOUR_OLD_PLUGIN_ID
+omarchy restart shell
+```
+
+The helper backs up `~/.config/omarchy/shell.json`, replaces the old bar entry
+in its existing position, and keeps its settings, including your selected level.
+If an installer already added a second `community.rustling` bar entry, the helper
+removes that duplicate. It makes no change when no older entry exists. It does
+not touch the dated puzzle projects in `~/Documents/Daily Rust/`, so your
+solutions remain available under the same dates and levels. Check that the Rust
+logo opens your puzzle before removing the old plugin folder. The helper only
+changes the bar layout; it does not delete plugin folders or puzzle files.
+
 ## Foundations: daily puzzles from zero
 
 Choose **Foundations** in the same skill-level row as Beginner, Intermediate,
