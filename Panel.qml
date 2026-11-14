@@ -26,6 +26,7 @@ Panel {
   property bool lspReady: false
   property bool restartLsp: false
   property string lspStatus: ""
+  property string pluginVersion: ""
   property var completions: []
   property int selectedCompletion: 0
   property int completionSeq: 0
@@ -45,6 +46,20 @@ Panel {
     property var dict: ({})
     onLoaded: { try { dict = JSON.parse(text()) } catch (e) { dict = {} } }
     function t(key) { return dict[key] || key }
+  }
+
+  FileView {
+    path: Qt.resolvedUrl("manifest.json").toString().replace(/^file:\/\//, "")
+    blockLoading: true
+    // Show the version loaded with this shell session, even when a linked
+    // checkout changes on disk before the shell is restarted.
+    watchChanges: false
+    onLoaded: {
+      try {
+        var value = JSON.parse(text()).version
+        root.pluginVersion = typeof value === "string" && value.length < 32 ? value : ""
+      } catch (e) { root.pluginVersion = "" }
+    }
   }
 
   onLevelChanged: hintShown = false
@@ -266,6 +281,15 @@ Panel {
           textFormat: Text.PlainText
           text: strings.t("panel.title") + "  ·  " + root.dayKey
           color: Commons.Color.accent
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Text {
+          visible: root.pluginVersion !== ""
+          textFormat: Text.PlainText
+          text: strings.t("panel.version").replace("%1", root.pluginVersion)
+          color: Commons.Color.muted
           font.family: Style.font.family
           font.pixelSize: Style.font.body
         }

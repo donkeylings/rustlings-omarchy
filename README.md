@@ -35,7 +35,34 @@ Rustling looks for `~/.cargo/bin/rust-analyzer` first, then `rust-analyzer` on `
 omarchy plugin add https://github.com/donkeylings/rustling.git --enable
 ```
 
-If you already installed it, use `omarchy plugin update community.rustling`. The plugin ID is `community.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move community.rustling --section center` to place it beside the clock and other center widgets.
+The plugin ID is `community.rustling`. Omarchy places it on the bar when enabled; use `omarchy bar move community.rustling --section center` to place it beside the clock and other center widgets.
+
+### Update and check the active version
+
+For an installation made with `omarchy plugin add`, run:
+
+```sh
+omarchy plugin update community.rustling
+omarchy restart shell
+```
+
+The update command fetches the latest default branch and fast-forwards the
+installed checkout. It refuses to overwrite local changes. Restarting the shell
+loads the new QML; open Rustling from the bar to see the active version in the
+popup. Compare it with `manifest.json` in the updated checkout.
+
+For a linked development checkout, pull in that checkout instead:
+
+```sh
+git pull --ff-only
+omarchy restart shell
+```
+
+Run `git pull --ff-only` from the linked repository. The link points to your
+working tree, so a Git pull changes the plugin files directly. A shell restart
+loads QML changes and refreshes the version shown in the popup. Keep the
+checkout on the branch you intend to run; the version is read from that
+branch's `manifest.json`.
 
 ### Migrate an older plugin ID
 
