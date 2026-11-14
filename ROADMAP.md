@@ -4,11 +4,11 @@ This is the development plan for the Omarchy plugin. Milestones are ordered by d
 
 ## Current state
 
-Rustling has a top-bar widget, an offline daily challenge picker and learning path, five selectable levels, a built-in editor with syntax colors and line numbers, Cargo test output, and rust-analyzer completion. Passing tests record completion locally and offer the next unsolved puzzle; the path lists completed and upcoming work. The editor hides puzzle tests while keeping them available to the test runner. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. The daily option still uses the calendar date. The local checkout can be linked into Omarchy, though linked files may need a shell restart after a pull.
+Rustling has a top-bar widget, an offline daily challenge picker and learning path, five selectable levels, a built-in editor with syntax colors and line numbers, Cargo test output, and rust-analyzer completion. Passing tests record completion locally and offer the next unsolved puzzle; the path lists completed and upcoming work. The editor hides puzzle tests while keeping them available to the test runner. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner, Intermediate, Advanced, and Pro have three challenges each. The daily option still uses the calendar date. Installed Git checkouts update through Omarchy's plugin command; symlinked plugin folders are rejected by its validator.
 
 ## 1. Make installation and updates dependable
 
-- [ ] Define the supported Omarchy and Quickshell versions and check a fresh install on each supported version.
+- [x] Define the supported Omarchy and Quickshell versions and check a fresh install on each supported version. The supported baseline is Omarchy 4.5.0-3 with Quickshell 0.3.2; `tests/fresh_install_smoke.sh` uses the real installer in an isolated home and checks the offline puzzle flow.
 - [x] Document the migration from earlier plugin IDs to `community.rustling` without losing the selected level or puzzle files.
 - [x] Make update behavior predictable for both Git installs and linked development checkouts; show the active plugin version in the UI or diagnostics.
 - [x] Keep the bar usable when Rust, rust-analyzer, or VS Code is absent, with a clear message for each missing optional tool.
