@@ -114,6 +114,11 @@ The ten-puzzle catalog rotates by date, not by your completion or learning pace.
 
 Click the Rust logo on the bar, choose your level, and select **Solve here**. The editor autosaves. Press **Ctrl+Space** for Rust suggestions, use the arrow keys to select one, and press **Enter** to insert it. **Ctrl+S** saves; **Ctrl+Enter** runs `cargo test`. The Run tests button uses offline Cargo mode and stops after 30 seconds.
 
+Each puzzle shows a short learning goal. The catalog also records a stable ID,
+topic, difficulty, and prerequisite puzzle IDs for the planned learning path.
+The daily date-based selection is unchanged, and existing dated project files
+remain readable.
+
 **Open in VS Code** opens the same dated project. If VS Code is unavailable and Foot is installed, the button opens a terminal in that project instead.
 
 ## Develop
@@ -130,7 +135,14 @@ omarchy plugin enable community.rustling --section center
 
 The link command expects that destination to be empty. Omarchy does not watch files behind the link, and `omarchy-shell shell rescanPlugins` keeps cached QML, so run `omarchy restart shell` after editing QML files.
 
-Add a puzzle in the appropriate level array in `Puzzles.js`. Each entry needs a title, description, example, hint, Rust starter source, and tests. Keep user-facing strings in `i18n/en.json`; other languages can be added as separate JSON catalogs.
+Add a puzzle in the appropriate level array in `Puzzles.js`. Each entry needs a
+unique, permanent `id`, a `topic`, a `difficulty` matching its level, a
+`prerequisites` array of existing puzzle IDs, and a `goal`, along with its title,
+description, example, hint, Rust starter source, and tests. Use an empty
+prerequisites array when a puzzle has no required earlier lesson. Do not rename
+or reuse an ID: future progress records will refer to it. Keep UI labels in
+`i18n/en.json`; other languages can be added as separate JSON catalogs. Run
+`node tests/test_foundations.cjs` to check IDs, metadata, and prerequisites.
 
 ## Check
 

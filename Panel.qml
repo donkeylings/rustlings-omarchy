@@ -345,6 +345,16 @@ Panel {
         }
 
         Text {
+          width: parent.width
+          textFormat: Text.PlainText
+          text: strings.t("panel.learningGoal").replace("%1", root.puzzle.goal)
+          wrapMode: Text.WordWrap
+          color: Commons.Color.muted
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+
+        Text {
           visible: !root.editorOpen
           width: parent.width
           textFormat: Text.PlainText

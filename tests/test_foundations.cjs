@@ -35,6 +35,44 @@ check("Foundations is a level in the existing daily catalog", () => {
   assert.equal(daily.puzzles.foundations, lessons);
   for (const level of ["beginner", "intermediate", "advanced", "pro"]) assert.equal(daily.puzzles[level].length, 3);
 });
+check("every puzzle has stable learning metadata", () => {
+  const all = daily.levels.flatMap(level => daily.puzzles[level].map(p => ({level, puzzle: p})));
+  const ids = all.map(({puzzle}) => puzzle.id);
+  assert.deepEqual(Array.from(ids), [
+    "return-forty-two", "let-binding", "add-parameters", "mutable-increment",
+    "boolean-positive", "if-maximum", "static-greeting", "for-range-sum",
+    "array-first", "double-positive", "beginner-sum-evens",
+    "beginner-reverse-words", "beginner-first-duplicate",
+    "intermediate-balanced-brackets", "intermediate-group-anagrams",
+    "intermediate-merge-intervals", "advanced-longest-unique-substring",
+    "advanced-coin-change", "advanced-topological-order", "pro-lru-cache",
+    "pro-dijkstra-shortest-paths", "pro-edit-distance",
+  ]);
+  const byId = new Map(all.map(({puzzle}) => [puzzle.id, puzzle]));
+  assert.equal(byId.size, all.length);
+  for (const {level, puzzle} of all) {
+    assert.match(puzzle.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    assert.equal(puzzle.difficulty, level, puzzle.id);
+    for (const key of ["topic", "goal"])
+      assert.ok(typeof puzzle[key] === "string" && puzzle[key].trim(), `${puzzle.id}.${key}`);
+    assert.ok(Array.isArray(puzzle.prerequisites), `${puzzle.id}.prerequisites`);
+    for (const prerequisite of puzzle.prerequisites) {
+      assert.ok(byId.has(prerequisite), `${puzzle.id} has unknown prerequisite ${prerequisite}`);
+      assert.notEqual(prerequisite, puzzle.id);
+    }
+  }
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(id) {
+    assert.ok(!visiting.has(id), `prerequisite cycle at ${id}`);
+    if (visited.has(id)) return;
+    visiting.add(id);
+    for (const prerequisite of byId.get(id).prerequisites) visit(prerequisite);
+    visiting.delete(id);
+    visited.add(id);
+  }
+  for (const id of ids) visit(id);
+});
 check("stable within local day; ten-day rotation covers every Foundations puzzle", () => {
   const chosen = new Set();
   for (let i = 0; i < 10; i++) {
