@@ -46,6 +46,7 @@ Panel {
   property string lspStatus: ""
   property string pluginVersion: ""
   property var completions: []
+  property bool completionKeyboardMode: false
   property int selectedCompletion: 0
   property int completionSeq: 0
   property int diagnosticErrors: 0
@@ -167,6 +168,7 @@ Panel {
     restartLsp = false
     completionTimer.stop()
     completions = []
+    completionKeyboardMode = false
     lspReady = false
     if (bridgeProc.running) bridgeProc.write('{"cmd":"shutdown"}\n')
   }
@@ -191,6 +193,12 @@ Panel {
   }
   function requestCompletion(force) {
     if (!editorOpen || !lspReady || !bridgeProc.running) return
+    if (force) {
+      completionTimer.stop()
+      completionKeyboardMode = true
+      completions = []
+      selectedCompletion = 0
+    }
     var before = editor.text.slice(0, editor.cursorPosition)
     var lines = before.split("\n")
     var last = lines[lines.length - 1]
@@ -231,6 +239,47 @@ Panel {
     completionTimer.stop()
     editor.forceActiveFocus()
     autosave.restart()
+  }
+  function changeIndent(dedent) {
+    var source = editor.text
+    var start = editor.selectionStart
+    var end = editor.selectionEnd
+    if (end === start && !dedent) {
+      editor.insert(start, "    ")
+      editor.cursorPosition = start + 4
+      return
+    }
+    var first = source.lastIndexOf("\n", start - 1) + 1
+    var lines = [first]
+    if (end > start) {
+      var position = first
+      while (true) {
+        var newline = source.indexOf("\n", position)
+        if (newline < 0 || newline + 1 >= end) break
+        position = newline + 1
+        lines.push(position)
+      }
+    }
+    var changed = 0
+    var firstChange = 0
+    for (var i = lines.length - 1; i >= 0; i--) {
+      if (dedent) {
+        var spaces = /^ {1,4}/.exec(source.slice(lines[i], lines[i] + 4))
+        if (!spaces) continue
+        editor.remove(lines[i], lines[i] + spaces[0].length)
+        changed += spaces[0].length
+        if (i === 0) firstChange = Math.min(spaces[0].length, start - first)
+      } else {
+        editor.insert(lines[i], "    ")
+        changed += 4
+        if (i === 0) firstChange = 4
+      }
+    }
+    if (end > start) {
+      editor.select(dedent ? start - firstChange : start + firstChange,
+        dedent ? end - changed : end + changed)
+    } else if (dedent) editor.cursorPosition = Math.max(first, start - firstChange)
+    else editor.cursorPosition = start + 4
   }
   function runTests() {
     if (!editorOpen || testProc.running || progressProc.running) return
@@ -293,6 +342,7 @@ Panel {
         progressProc.command = ["python3", root.progressPath, root.runningPuzzleId, root.runningProjectKey]
         progressProc.running = true
       } else root.runStatus = exitCode === 3 ? strings.t("panel.cargoMissing") : "Tests did not pass"
+      Qt.callLater(function() { if (root.editorOpen && root.opened) editor.forceActiveFocus() })
     }
   }
 
@@ -591,6 +641,7 @@ Panel {
           }
 
           Controls.ScrollView {
+            id: codeScroll
             width: parent.width
             height: Style.space(Math.max(100, (root.level === "foundations" ? 260 : 300) -
               (root.runOutput !== "" ? 120 : 0) - (root.hintShown && root.level === "foundations" ? 60 : 0)))
@@ -616,9 +667,14 @@ Panel {
               bottomPadding: Style.space(10)
               background: Rectangle {
                 color: Commons.Color.background
+                clip: true
 
                 TextEdit {
-                  anchors.fill: parent
+                  x: -codeScroll.contentItem.contentX
+                  y: -codeScroll.contentItem.contentY
+                  width: parent.width
+                  height: Math.max(parent.height, implicitHeight)
+                  enabled: false
                   readOnly: true
                   textFormat: TextEdit.RichText
                   wrapMode: TextEdit.NoWrap
@@ -634,9 +690,10 @@ Panel {
 
                 TextEdit {
                   x: 0
-                  y: 0
+                  y: -codeScroll.contentItem.contentY
                   width: Style.space(39)
-                  height: parent.height
+                  height: Math.max(parent.height, implicitHeight)
+                  enabled: false
                   readOnly: true
                   textFormat: TextEdit.PlainText
                   wrapMode: TextEdit.NoWrap
@@ -662,22 +719,34 @@ Panel {
                 if (root.editorOpen && text !== root.savedText) {
                   autosave.restart()
                   root.completions = []
+                  root.completionKeyboardMode = false
                   completionTimer.restart()
+                }
+              }
+              onCursorPositionChanged: {
+                if (root.editorOpen) {
+                  root.completions = []
+                  root.completionKeyboardMode = false
+                  root.completionSeq++
                 }
               }
               Keys.onPressed: function(event) {
                 if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Space) {
                   root.requestCompletion(true); event.accepted = true
-                } else if (root.completions.length > 0 && event.key === Qt.Key_Down) {
+                } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+                  root.changeIndent(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier))
+                  event.accepted = true
+                } else if (root.completionKeyboardMode && root.completions.length > 0 && event.key === Qt.Key_Down) {
                   root.selectedCompletion = (root.selectedCompletion + 1) % root.completions.length
                   event.accepted = true
-                } else if (root.completions.length > 0 && event.key === Qt.Key_Up) {
+                } else if (root.completionKeyboardMode && root.completions.length > 0 && event.key === Qt.Key_Up) {
                   root.selectedCompletion = (root.selectedCompletion + root.completions.length - 1) % root.completions.length
                   event.accepted = true
-                } else if (root.completions.length > 0 && (event.key === Qt.Key_Return || event.key === Qt.Key_Tab)) {
+                } else if (root.completionKeyboardMode && root.completions.length > 0 && event.key === Qt.Key_Return) {
                   root.applyCompletion(root.completions[root.selectedCompletion]); event.accepted = true
                 } else if (root.completions.length > 0 && event.key === Qt.Key_Escape) {
-                  root.completions = []; event.accepted = true
+                  root.completions = []; root.completionKeyboardMode = false
+                  root.completionSeq++; event.accepted = true
                 } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) {
                   root.saveEditor(); event.accepted = true
                 } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Return) {
@@ -736,6 +805,8 @@ Panel {
             Controls.TextArea {
               text: root.runOutput
               readOnly: true
+              activeFocusOnPress: false
+              activeFocusOnTab: false
               textFormat: TextEdit.PlainText
               wrapMode: TextEdit.Wrap
               font.family: "JetBrainsMono Nerd Font"

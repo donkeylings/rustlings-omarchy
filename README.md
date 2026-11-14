@@ -114,7 +114,7 @@ change to reach its next lesson.
 
 ## Use
 
-Click the Rust logo on the bar, choose your level, and select **Solve here**. The editor autosaves. Press **Ctrl+Space** for Rust suggestions, use the arrow keys to select one, and press **Enter** to insert it. **Ctrl+S** saves; **Ctrl+Enter** runs `cargo test`. The Run tests button uses offline Cargo mode and stops after 30 seconds.
+Click the Rust logo on the bar, choose your level, and select **Solve here**. The editor autosaves. Press **Ctrl+Space** to select Rust suggestions with the arrow keys and **Enter**; automatic suggestions can also be clicked. **Tab** indents with four spaces, and **Shift+Tab** removes up to four leading spaces. **Ctrl+S** saves; **Ctrl+Enter** runs `cargo test`. The Run tests button uses offline Cargo mode and stops after 30 seconds. Clicking the test output does not take keyboard focus from the editor.
 
 When tests pass, Rustling saves completion for that puzzle and shows **Next
 puzzle**. It opens the next unfinished puzzle at the selected level, even on the
