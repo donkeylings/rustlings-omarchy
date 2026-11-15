@@ -9,6 +9,7 @@ import "Puzzles.js" as Puzzles
 import "EditorSource.js" as EditorSource
 import "RustSyntax.js" as RustSyntax
 import "Progress.js" as Progress
+import "Drafts.js" as Drafts
 
 Panel {
   id: root
@@ -41,6 +42,10 @@ Panel {
   property string runningProjectKey: ""
   property string saveError: ""
   property bool saveConfirmed: false
+  property bool draftKept: false
+  property bool draftSaveConfirmed: false
+  property string draftLoadState: ""
+  property string draftConflict: ""
   property bool lspReady: false
   property bool restartLsp: false
   property string lspStatus: ""
@@ -82,6 +87,25 @@ Panel {
     }
   }
 
+  // Cursor positions and unsaved text that could not be written to the puzzle
+  // file. Read before every write so several panels do not drop each other's
+  // entries, and never overwritten when it cannot be parsed.
+  FileView {
+    id: draftFile
+    path: Quickshell.env("HOME") + "/.local/share/rustling/drafts.json"
+    watchChanges: false
+    printErrors: false
+    blockLoading: true
+    atomicWrites: true
+    blockWrites: true
+    onLoaded: root.draftLoadState = "loaded"
+    onLoadFailed: function(error) {
+      root.draftLoadState = error === FileViewError.FileNotFound ? "missing" : "failed"
+    }
+    onSaved: root.draftSaveConfirmed = true
+    onSaveFailed: root.draftSaveConfirmed = false
+  }
+
   FileView {
     id: strings
     path: Qt.resolvedUrl("i18n/en.json").toString().replace(/^file:\/\//, "")
@@ -117,8 +141,14 @@ Panel {
     function runTests(): void { root.runTests() }
   }
 
-  function open() { today = new Date(); controller.show(); if (editorOpen) startLsp() }
-  function close() { if (!saveEditor()) return; stopLsp(); controller.hide() }
+  // Keep the date while the editor is open: in daily mode it selects the
+  // project file, and a new day must not redirect saves to another project.
+  function open() { if (!editorOpen) today = new Date(); controller.show(); if (editorOpen) startLsp() }
+  function close() {
+    if (!saveEditor() && !draftKept) return
+    if (editorOpen) rememberDraft()
+    stopLsp(); controller.hide()
+  }
   function toggle() { opened ? close() : open() }
   function canSwitchPuzzle() { return !testProc.running && !progressProc.running && !prepareProc.running && !openingEditor }
   function choosePuzzle(id) { if (hostWidget && canSwitchPuzzle()) hostWidget.setSelection(level, "path", id) }
@@ -134,7 +164,49 @@ Panel {
       puzzle.example, puzzle.source, puzzle.tests, "prepare", projectPuzzleId]
     prepareProc.running = true
   }
+  function readDrafts() {
+    draftLoadState = ""
+    draftFile.reload()
+    draftFile.waitForJob()
+    if (draftLoadState === "missing") return {ok: true, data: Drafts.empty()}
+    if (draftLoadState !== "loaded") return {ok: false, data: null}
+    return Drafts.parse(draftFile.text())
+  }
+  function writeDrafts(data) {
+    var text = JSON.stringify(data, null, 2) + "\n"
+    draftSaveConfirmed = false
+    draftFile.setText(text)
+    draftFile.waitForJob()
+    return draftSaveConfirmed
+  }
+  // Record the cursor and, when the editor differs from the saved file, the
+  // unsaved text. Returns true only when the draft file holds this state.
+  function rememberDraft() {
+    if (!editorOpen || draftConflict !== "") return draftConflict === ""
+    var current = readDrafts()
+    if (!current.ok) return false
+    var unsaved = editor.text !== savedText
+    var result = Drafts.remember(current.data, projectKey, editor.cursorPosition,
+      unsaved ? editor.text : null, unsaved ? savedText : null, new Date().toISOString())
+    if (!result.data) return false
+    return !result.changed || writeDrafts(result.data)
+  }
+  function restoreConflictDraft() {
+    if (draftConflict === "" || testProc.running) return
+    var text = draftConflict
+    draftConflict = ""
+    editor.text = text
+    editor.cursorPosition = Math.min(editor.cursorPosition, text.length)
+    runStatus = ""
+    autosave.restart()
+  }
+  function discardConflictDraft() {
+    if (draftConflict === "") return
+    draftConflict = ""
+    runStatus = rememberDraft() ? "" : strings.t("panel.draftUnavailable")
+  }
   function saveEditor() {
+    draftKept = false
     if (!editorOpen || editor.text === savedText) return true
     saveError = ""
     // FileView skips the write when its buffer already holds this text, which
@@ -145,14 +217,22 @@ Panel {
     sourceFile.setText(fullText)
     sourceFile.waitForJob()
     if (saveError === "" && !saveConfirmed) saveError = "Could not save the puzzle file."
-    if (saveError !== "") { runStatus = saveError; return false }
+    if (saveError !== "") {
+      draftKept = rememberDraft()
+      runStatus = saveError + " " + strings.t(draftKept ? "panel.draftKept" : "panel.draftUnavailable")
+      return false
+    }
     savedText = editor.text
     if (runStatus.indexOf("Could not save") === 0) runStatus = ""
+    rememberDraft()
     return true
   }
   function leaveEditor() {
-    if (!saveEditor()) return false
-    stopLsp(); editorOpen = false; runOutput = ""; runStatus = ""
+    if (!saveEditor() && !draftKept) return false
+    var status = draftKept ? runStatus : ""
+    rememberDraft()
+    stopLsp(); editorOpen = false; draftConflict = ""; runOutput = ""; runStatus = status
+    today = new Date()
     return true
   }
 
@@ -311,11 +391,18 @@ Panel {
     onLoaded: {
       if (!root.openingEditor) return
       var parts = EditorSource.split(text())
+      var drafts = root.readDrafts()
+      var draft = Drafts.restore(drafts.ok ? Drafts.entry(drafts.data, root.projectKey) : null, parts.source)
       root.savedText = parts.source
       root.hiddenTests = parts.hiddenTests
-      editor.text = root.savedText
+      root.draftConflict = draft.conflict || ""
+      editor.text = draft.text
+      editor.cursorPosition = draft.cursor
       root.editorOpen = true
       root.openingEditor = false
+      if (!drafts.ok) root.runStatus = strings.t("panel.draftUnreadable")
+      else if (draft.conflict !== null) root.runStatus = strings.t("panel.draftConflict")
+      else if (draft.restored) { root.runStatus = strings.t("panel.draftRestored"); autosave.restart() }
       root.startLsp()
       Qt.callLater(function() { editor.forceActiveFocus() })
     }
@@ -394,10 +481,28 @@ Panel {
   }
 
   Timer {
+    id: draftTimer
+    interval: 1500
+    onTriggered: root.rememberDraft()
+  }
+
+  Timer {
     id: autosave
     interval: 600
     onTriggered: root.saveEditor()
   }
+
+  // The debounced autosave waits for a pause in typing; this bounds how much
+  // continuous typing can be lost if the shell stops unexpectedly.
+  Timer {
+    id: autosaveDeadline
+    interval: 3000
+    onTriggered: root.saveEditor()
+  }
+
+  // A shell restart or reload destroys the panel: save the file, or keep a
+  // draft when that fails, before the editor goes away.
+  Component.onDestruction: if (editorOpen) { saveEditor(); rememberDraft() }
 
   KeyboardPanel {
     id: popup
@@ -650,7 +755,7 @@ Panel {
 
             Controls.TextArea {
               id: editor
-              readOnly: testProc.running
+              readOnly: testProc.running || root.draftConflict !== ""
               activeFocusOnTab: false
               Keys.priority: Keys.BeforeItem
               textFormat: TextEdit.PlainText
@@ -720,6 +825,7 @@ Panel {
                 codeHighlightTimer.restart()
                 if (root.editorOpen && text !== root.savedText) {
                   autosave.restart()
+                  if (!autosaveDeadline.running) autosaveDeadline.start()
                   root.completions = []
                   root.completionKeyboardMode = false
                   completionTimer.restart()
@@ -727,6 +833,7 @@ Panel {
               }
               onCursorPositionChanged: {
                 if (root.editorOpen) {
+                  draftTimer.restart()
                   root.completions = []
                   root.completionKeyboardMode = false
                   root.completionSeq++
@@ -788,6 +895,13 @@ Panel {
                 onClicked: root.applyCompletion(modelData)
               }
             }
+          }
+
+          Row {
+            visible: root.draftConflict !== ""
+            spacing: Style.space(8)
+            Button { text: strings.t("panel.restoreDraft"); selected: true; onClicked: root.restoreConflictDraft() }
+            Button { text: strings.t("panel.discardDraft"); onClicked: root.discardConflictDraft() }
           }
 
           Row {
