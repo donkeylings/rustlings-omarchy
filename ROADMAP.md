@@ -29,7 +29,7 @@ Rustling has a top-bar widget, an offline daily challenge picker and learning pa
 
 - [x] Add Rust syntax highlighting and line numbers that remain readable across Omarchy themes.
 - [ ] Show rust-analyzer diagnostics at the relevant line and provide completion details without covering the code.
-- [ ] Preserve cursor position and unsaved edits across popup close, level changes, shell restarts, and failed saves.
+- [x] Preserve cursor position and unsaved edits across popup close, level changes, shell restarts, and failed saves. Edits that cannot be saved are kept as a draft in `~/.local/share/rustling/drafts.json` and restored on reopen; continuous typing is saved at least every 3 seconds, so a shell crash loses at most that much.
 - [ ] Keep editor, analyzer, and test runner work bounded so a large file or stuck process cannot freeze the shell.
 
 **Done when:** the editor is comfortable for a full small exercise and failures leave the user's source intact.

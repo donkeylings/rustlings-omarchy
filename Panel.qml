@@ -492,6 +492,18 @@ Panel {
     onTriggered: root.saveEditor()
   }
 
+  // The debounced autosave waits for a pause in typing; this bounds how much
+  // continuous typing can be lost if the shell stops unexpectedly.
+  Timer {
+    id: autosaveDeadline
+    interval: 3000
+    onTriggered: root.saveEditor()
+  }
+
+  // A shell restart or reload destroys the panel: save the file, or keep a
+  // draft when that fails, before the editor goes away.
+  Component.onDestruction: if (editorOpen) { saveEditor(); rememberDraft() }
+
   KeyboardPanel {
     id: popup
     anchorItem: root.anchorItem
@@ -813,6 +825,7 @@ Panel {
                 codeHighlightTimer.restart()
                 if (root.editorOpen && text !== root.savedText) {
                   autosave.restart()
+                  if (!autosaveDeadline.running) autosaveDeadline.start()
                   root.completions = []
                   root.completionKeyboardMode = false
                   completionTimer.restart()
