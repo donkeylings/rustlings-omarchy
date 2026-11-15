@@ -4,7 +4,7 @@ See the [development roadmap](ROADMAP.md) for planned milestones and release cri
 
 An Omarchy top-bar plugin for offline Rust coding challenges. Pick a skill level, choose the learning path or daily puzzle, then solve it in the built-in editor or open the project in VS Code. The editor saves your work and can run the included tests. Rust code suggestions come from rust-analyzer through a local Language Server Protocol bridge; no VS Code process is needed for them.
 
-The offline catalog has ten zero-level Foundations puzzles, six Beginner puzzles, and three puzzles each at Intermediate, Advanced, and Pro. The new Beginner learning-path arc teaches ownership, immutable borrowing, and mutable borrowing in that order. **Learning path** shows the first unfinished puzzle at your chosen level and lets you revisit any puzzle from the list. **Daily** selects by local calendar date and level, so it stays the same throughout the day. Beginner daily selection retains its original three-puzzle rotation, keeping existing dated projects associated with the same puzzle; the new lessons are available in the learning path. Passing tests mark a puzzle complete and offer the next unfinished one. Daily projects remain under `~/Documents/Daily Rust/<date>-<level>/`; new learning path projects live under `~/Documents/Daily Rust/puzzles/<puzzle-id>/`. Progress is saved in `~/.local/share/rustling/progress.json`. Reopening a project preserves its source file.
+The offline catalog has ten zero-level Foundations puzzles, six Beginner puzzles, five Intermediate puzzles, and three each at Advanced and Pro. The Beginner learning-path arc teaches ownership and borrowing; the Intermediate arc teaches `Result` and `Option` for errors and overflow. **Learning path** shows the first unfinished puzzle at your chosen level and lets you revisit any puzzle from the list. **Daily** selects by local calendar date and level, so it stays the same throughout the day. Beginner and Intermediate daily selection retain their original three-puzzle rotations, keeping existing dated projects associated with the same puzzle; the new lessons are available in the learning path. Passing tests mark a puzzle complete and offer the next unfinished one. Daily projects remain under `~/Documents/Daily Rust/<date>-<level>/`; new learning path projects live under `~/Documents/Daily Rust/puzzles/<puzzle-id>/`. Progress is saved in `~/.local/share/rustling/progress.json`. Reopening a project preserves its source file.
 
 ## Compatibility
 
@@ -157,7 +157,7 @@ remains available, and existing dated project files remain readable.
 
 ## Develop
 
-The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog, `BeginnerOwnership.js` adds the ownership arc, and `Progress.js` selects the next puzzle. `progress.py` saves passing results. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
+The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog, `BeginnerOwnership.js` and `IntermediateErrors.js` add learning-path arcs, and `Progress.js` selects the next puzzle. `progress.py` saves passing results. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
 
 For a working copy, clone this repository separately from the installed plugin.
 Install the plugin with Omarchy's command:
@@ -193,7 +193,7 @@ isolated feature branch, use `python3 tools/github_app.py commit -m "Message"`,
 The helper refuses to push `main`; normal Git and `gh` commands keep using
 your own account.
 
-Add a puzzle in the appropriate level array in `Puzzles.js`. Each entry needs a
+Add a puzzle in the appropriate level array in `Puzzles.js` or its imported learning-path module. Keep the first three Beginner and Intermediate entries in place because they determine dated daily puzzles. Each entry needs a
 unique, permanent `id`, a `topic`, a `difficulty` matching its level, a
 `prerequisites` array of existing puzzle IDs, and a `goal`, along with its title,
 description, example, hint, Rust starter source, and tests. Use an empty
@@ -209,6 +209,7 @@ omarchy plugin validate .
 python -m unittest discover -s tests
 node tests/test_foundations.cjs
 node tests/test_beginner_ownership.cjs
+node tests/test_intermediate_errors.cjs
 node tests/test_editor_source.cjs
 node tests/test_drafts.cjs
 node tests/test_rust_syntax.cjs

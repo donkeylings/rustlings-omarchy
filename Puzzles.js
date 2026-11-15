@@ -1,6 +1,7 @@
 .pragma library
 .import "Foundations.js" as Foundations
 .import "BeginnerOwnership.js" as BeginnerOwnership
+.import "IntermediateErrors.js" as IntermediateErrors
 
 // A fixed local pool. The calendar date and selected level choose a stable
 // puzzle; neither opening the panel nor restarting the shell changes it.
@@ -17,7 +18,7 @@ var puzzles = {
     {id:"intermediate-balanced-brackets", topic:"Stacks", difficulty:"intermediate", prerequisites:["beginner-reverse-words"], goal:"Use a stack to validate nested delimiters.", title:"Balanced brackets", description:"Check whether (), [], and {} are correctly nested. Ignore all other characters.", example:"balanced(\"{a[(b)]}\") → true", hint:"Push opening brackets onto a stack; each closing bracket must match the top.", source:"pub fn balanced(input: &str) -> bool {\n    todo!()\n}\n", tests:"#[test]\nfn nested() { assert!(balanced(\"{a[(b)]}\")); }\n#[test]\nfn crossed() { assert!(!balanced(\"([)]\")); }\n#[test]\nfn unfinished() { assert!(!balanced(\"(()\")); }"},
     {id:"intermediate-group-anagrams", topic:"Hash maps", difficulty:"intermediate", prerequisites:["beginner-reverse-words"], goal:"Group values by a computed key with a hash map.", title:"Group anagrams", description:"Group words with the same letters. Sort words within each group and sort groups by their first word. Input contains lowercase ASCII words.", example:"group_anagrams(&[\"eat\", \"tea\", \"cat\"]) → [[\"cat\"], [\"eat\", \"tea\"]]", hint:"Use sorted bytes as a HashMap key, then sort the output.", source:"pub fn group_anagrams(words: &[&str]) -> Vec<Vec<String>> {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(group_anagrams(&[\"eat\", \"tea\", \"cat\"]), vec![vec![\"cat\"], vec![\"eat\", \"tea\"]]); }\n#[test]\nfn empty() { assert!(group_anagrams(&[]).is_empty()); }"},
     {id:"intermediate-merge-intervals", topic:"Sorting and intervals", difficulty:"intermediate", prerequisites:["array-first"], goal:"Sort intervals and combine overlapping ranges.", title:"Merge intervals", description:"Merge overlapping or touching inclusive intervals. Return intervals sorted by start. Each pair has start <= end.", example:"merge(&[(1, 3), (2, 6), (8, 10)]) → [(1, 6), (8, 10)]", hint:"Sort by start, then compare each interval with the last output interval.", source:"pub fn merge(intervals: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    todo!()\n}\n", tests:"#[test]\nfn overlaps() { assert_eq!(merge(&[(8, 10), (1, 3), (2, 6)]), vec![(1, 6), (8, 10)]); }\n#[test]\nfn touching() { assert_eq!(merge(&[(1, 2), (2, 4)]), vec![(1, 4)]); }"}
-  ],
+  ].concat(IntermediateErrors.lessons),
   advanced: [
     {id:"advanced-longest-unique-substring", topic:"Sliding windows", difficulty:"advanced", prerequisites:["beginner-first-duplicate"], goal:"Track a moving window without repeated characters.", title:"Longest unique substring", description:"Return the length in Unicode scalar values of the longest substring without repeating characters.", example:"longest_unique(\"abcabcbb\") → 3", hint:"Use a sliding window and remember each char's latest position.", source:"pub fn longest_unique(input: &str) -> usize {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(longest_unique(\"abcabcbb\"), 3); }\n#[test]\nfn unicode() { assert_eq!(longest_unique(\"åßå\"), 2); }\n#[test]\nfn empty() { assert_eq!(longest_unique(\"\"), 0); }"},
     {id:"advanced-coin-change", topic:"Dynamic programming", difficulty:"advanced", prerequisites:["for-range-sum"], goal:"Build an optimal answer from smaller amounts.", title:"Coin change", description:"Find the fewest coins needed to make amount, or None if impossible. Coins are positive and reusable.", example:"min_coins(&[1, 3, 4], 6) → Some(2)", hint:"Dynamic programming: best[a] depends on best[a - coin].", source:"pub fn min_coins(coins: &[usize], amount: usize) -> Option<usize> {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(min_coins(&[1, 3, 4], 6), Some(2)); }\n#[test]\nfn impossible() { assert_eq!(min_coins(&[2], 3), None); }\n#[test]\nfn zero() { assert_eq!(min_coins(&[], 0), Some(0)); }"},
@@ -33,8 +34,9 @@ var puzzles = {
 function puzzleFor(date, level) {
   var chosen = puzzles[level] ? level : "beginner"
   var day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000)
-  // Keep the three original Beginner daily slots stable when the learning path grows.
-  var pool = chosen === "beginner" ? puzzles.beginner.slice(0, 3) : puzzles[chosen]
+  // Keep the original dated daily slots stable when the learning paths grow.
+  var pool = chosen === "beginner" || chosen === "intermediate"
+    ? puzzles[chosen].slice(0, 3) : puzzles[chosen]
   return pool[((day % pool.length) + pool.length) % pool.length]
 }
 
