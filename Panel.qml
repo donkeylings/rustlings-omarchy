@@ -630,8 +630,8 @@ Panel {
 
         Text {
           width: parent.width
-          textFormat: Text.PlainText
-          text: strings.t("panel.learningGoal").replace("%1", root.puzzle.goal)
+          textFormat: Text.RichText
+          text: RustSyntax.toProseHtml(strings.t("panel.learningGoal").replace("%1", root.puzzle.goal), root.syntaxColors)
           wrapMode: Text.WordWrap
           color: Commons.Color.muted
           font.family: Style.font.family
@@ -641,8 +641,8 @@ Panel {
         Text {
           visible: !root.editorOpen
           width: parent.width
-          textFormat: Text.PlainText
-          text: root.puzzle.description
+          textFormat: Text.RichText
+          text: RustSyntax.toProseHtml(root.puzzle.description, root.syntaxColors)
           wrapMode: Text.WordWrap
           color: Commons.Color.foreground
           font.family: Style.font.family
@@ -655,9 +655,9 @@ Panel {
           height: Style.space(root.editorOpen ? 105 : 150)
           clip: true
           Controls.TextArea {
-            text: root.puzzle.theory || ""
+            text: RustSyntax.toProseHtml(root.puzzle.theory || "", root.syntaxColors)
             readOnly: true
-            textFormat: TextEdit.PlainText
+            textFormat: TextEdit.RichText
             wrapMode: TextEdit.Wrap
             color: Commons.Color.foreground
             font.family: Style.font.family
@@ -668,8 +668,8 @@ Panel {
         Text {
           visible: !root.editorOpen
           width: parent.width
-          textFormat: Text.PlainText
-          text: strings.t("panel.example") + ":  " + root.puzzle.example
+          textFormat: Text.RichText
+          text: RustSyntax.toProseHtml(strings.t("panel.example") + ":  " + root.puzzle.example, root.syntaxColors)
           wrapMode: Text.WrapAnywhere
           color: Commons.Color.foreground
           font.family: Style.font.family
@@ -679,8 +679,8 @@ Panel {
         Text {
           visible: root.hintShown && (!root.editorOpen || root.level === "foundations")
           width: parent.width
-          textFormat: Text.PlainText
-          text: strings.t("panel.hint") + ":  " + root.puzzle.hint
+          textFormat: Text.RichText
+          text: RustSyntax.toProseHtml(strings.t("panel.hint") + ":  " + root.puzzle.hint, root.syntaxColors)
           wrapMode: Text.WordWrap
           color: Commons.Color.foreground
           font.family: Style.font.family
@@ -725,8 +725,8 @@ Panel {
 
           Text {
             width: parent.width
-            textFormat: Text.PlainText
-            text: root.puzzle.description
+            textFormat: Text.RichText
+            text: RustSyntax.toProseHtml(root.puzzle.description, root.syntaxColors)
             wrapMode: Text.WordWrap
             color: Commons.Color.foreground
             font.family: Style.font.family
@@ -744,6 +744,8 @@ Panel {
             Controls.TextArea {
               id: editor
               readOnly: testProc.running || root.draftConflict !== ""
+              activeFocusOnTab: false
+              Keys.priority: Keys.BeforeItem
               textFormat: TextEdit.PlainText
               wrapMode: TextEdit.NoWrap
               font.family: "JetBrainsMono Nerd Font"
@@ -827,9 +829,6 @@ Panel {
               Keys.onPressed: function(event) {
                 if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Space) {
                   root.requestCompletion(true); event.accepted = true
-                } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-                  root.changeIndent(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier))
-                  event.accepted = true
                 } else if (root.completionKeyboardMode && root.completions.length > 0 && event.key === Qt.Key_Down) {
                   root.selectedCompletion = (root.selectedCompletion + 1) % root.completions.length
                   event.accepted = true
@@ -846,6 +845,14 @@ Panel {
                 } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Return) {
                   root.runTests(); event.accepted = true
                 }
+              }
+              Keys.onTabPressed: function(event) {
+                root.changeIndent(!!(event.modifiers & Qt.ShiftModifier))
+                event.accepted = true
+              }
+              Keys.onBacktabPressed: function(event) {
+                root.changeIndent(true)
+                event.accepted = true
               }
             }
           }

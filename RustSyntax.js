@@ -13,21 +13,21 @@ var types = new Set([
   "Option", "Result", "Some", "None", "Ok", "Err",
 ])
 
-function escapeHtml(value) {
+function escapeHtml(value, prose) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;")
-    .replace(/ /g, "&nbsp;").replace(/\t/g, "&nbsp;&nbsp;&nbsp;&nbsp;")
+    .replace(/ /g, prose ? " " : "&nbsp;").replace(/\t/g, prose ? "    " : "&nbsp;&nbsp;&nbsp;&nbsp;")
     .replace(/\n/g, "<br/>")
 }
 
-function paint(value, kind, colors) {
-  var escaped = escapeHtml(value)
+function paint(value, kind, colors, prose) {
+  var escaped = escapeHtml(value, prose)
   return kind ? '<span style="color:' + colors[kind] + '">' + escaped + '</span>' : escaped
 }
 
 function isWord(ch) { return /[A-Za-z0-9_]/.test(ch || "") }
 
-function toHtml(source, colors) {
+function toHtml(source, colors, prose) {
   // Large files remain editable in plain text without building a huge HTML tree.
   if (source.length > 40000) return ""
   var output = []
@@ -71,10 +71,13 @@ function toHtml(source, colors) {
       else if (types.has(word)) kind = "type"
       else if (source[i] === "!") { kind = "macro"; i++ }
     } else i++
-    output.push(paint(source.slice(start, i), kind, colors))
+    output.push(paint(source.slice(start, i), kind, colors, prose))
   }
   return output.join("")
 }
+
+// Rich text in explanatory paragraphs must keep ordinary spaces so it wraps.
+function toProseHtml(source, colors) { return toHtml(source, colors, true) }
 
 function lineNumbers(source) {
   if (source.length > 40000) return ""
