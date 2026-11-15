@@ -4,7 +4,7 @@ See the [development roadmap](ROADMAP.md) for planned milestones and release cri
 
 An Omarchy top-bar plugin for offline Rust coding challenges. Pick a skill level, choose the learning path or daily puzzle, then solve it in the built-in editor or open the project in VS Code. The editor saves your work and can run the included tests. Rust code suggestions come from rust-analyzer through a local Language Server Protocol bridge; no VS Code process is needed for them.
 
-The offline catalog has ten zero-level Foundations puzzles and three puzzles at each of four other levels: Beginner, Intermediate, Advanced, and Pro. **Learning path** shows the first unfinished puzzle at your chosen level and lets you revisit any puzzle from the list. **Daily** selects by local calendar date and level, so it stays the same throughout the day. Passing tests mark a puzzle complete and offer the next unfinished one. Daily projects remain under `~/Documents/Daily Rust/<date>-<level>/`; new learning path projects live under `~/Documents/Daily Rust/puzzles/<puzzle-id>/`. Progress is saved in `~/.local/share/rustling/progress.json`. Reopening a project preserves its source file.
+The offline catalog has ten zero-level Foundations puzzles, six Beginner puzzles, and three puzzles each at Intermediate, Advanced, and Pro. The new Beginner learning-path arc teaches ownership, immutable borrowing, and mutable borrowing in that order. **Learning path** shows the first unfinished puzzle at your chosen level and lets you revisit any puzzle from the list. **Daily** selects by local calendar date and level, so it stays the same throughout the day. Beginner daily selection retains its original three-puzzle rotation, keeping existing dated projects associated with the same puzzle; the new lessons are available in the learning path. Passing tests mark a puzzle complete and offer the next unfinished one. Daily projects remain under `~/Documents/Daily Rust/<date>-<level>/`; new learning path projects live under `~/Documents/Daily Rust/puzzles/<puzzle-id>/`. Progress is saved in `~/.local/share/rustling/progress.json`. Reopening a project preserves its source file.
 
 ## Compatibility
 
@@ -157,7 +157,7 @@ remains available, and existing dated project files remain readable.
 
 ## Develop
 
-The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog and `Progress.js` selects the next puzzle. `progress.py` saves passing results. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
+The repository root is the Omarchy plugin folder. `manifest.json` declares the bar widget. `BarWidget.qml` owns the icon; `Panel.qml` owns the popup and editor; `Puzzles.js` is the offline challenge catalog, `BeginnerOwnership.js` adds the ownership arc, and `Progress.js` selects the next puzzle. `progress.py` saves passing results. `RustSyntax.js` colors the editor text and `EditorSource.js` preserves hidden tests in older projects. `lsp_bridge.py` translates small JSON messages from QML into rust-analyzer LSP requests. The two shell scripts create projects and run their tests.
 
 For a working copy, clone this repository separately from the installed plugin.
 Install the plugin with Omarchy's command:
@@ -208,6 +208,7 @@ or reuse an ID: future progress records will refer to it. Keep UI labels in
 omarchy plugin validate .
 python -m unittest discover -s tests
 node tests/test_foundations.cjs
+node tests/test_beginner_ownership.cjs
 node tests/test_editor_source.cjs
 node tests/test_rust_syntax.cjs
 bash -n open-challenge.sh run-tests.sh

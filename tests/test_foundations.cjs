@@ -14,7 +14,8 @@ function load(filename, globals = {}) {
   return context;
 }
 const foundations = load("Foundations.js");
-const daily = load("Puzzles.js", {Foundations: foundations});
+const ownership = load("BeginnerOwnership.js");
+const daily = load("Puzzles.js", {Foundations: foundations, BeginnerOwnership: ownership});
 const lessons = foundations.lessons;
 let checks = 0;
 function check(name, test) { test(); checks++; console.log(`PASS ${name}`); }
@@ -33,7 +34,8 @@ check("ten complete zero-level daily puzzles", () => {
 check("Foundations is a level in the existing daily catalog", () => {
   assert.deepEqual(Array.from(daily.levels), ["foundations", "beginner", "intermediate", "advanced", "pro"]);
   assert.equal(daily.puzzles.foundations, lessons);
-  for (const level of ["beginner", "intermediate", "advanced", "pro"]) assert.equal(daily.puzzles[level].length, 3);
+  assert.equal(daily.puzzles.beginner.length, 6);
+  for (const level of ["intermediate", "advanced", "pro"]) assert.equal(daily.puzzles[level].length, 3);
 });
 check("every puzzle has stable learning metadata", () => {
   const all = daily.levels.flatMap(level => daily.puzzles[level].map(p => ({level, puzzle: p})));
@@ -43,6 +45,7 @@ check("every puzzle has stable learning metadata", () => {
     "boolean-positive", "if-maximum", "static-greeting", "for-range-sum",
     "array-first", "double-positive", "beginner-sum-evens",
     "beginner-reverse-words", "beginner-first-duplicate",
+    "beginner-owned-exclamation", "beginner-first-word-borrow", "beginner-mutable-borrow",
     "intermediate-balanced-brackets", "intermediate-group-anagrams",
     "intermediate-merge-intervals", "advanced-longest-unique-substring",
     "advanced-coin-change", "advanced-topological-order", "pro-lru-cache",
@@ -72,6 +75,14 @@ check("every puzzle has stable learning metadata", () => {
     visited.add(id);
   }
   for (const id of ids) visit(id);
+});
+check("new learning-path lessons do not change existing Beginner daily picks", () => {
+  const oldPool = daily.puzzles.beginner.slice(0, 3);
+  for (let i = 0; i < 45; i++) {
+    const date = new Date(2026, 10, 15 + i);
+    const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+    assert.equal(daily.puzzleFor(date, "beginner"), oldPool[day % 3]);
+  }
 });
 check("stable within local day; ten-day rotation covers every Foundations puzzle", () => {
   const chosen = new Set();

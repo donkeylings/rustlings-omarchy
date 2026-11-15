@@ -1,5 +1,6 @@
 .pragma library
 .import "Foundations.js" as Foundations
+.import "BeginnerOwnership.js" as BeginnerOwnership
 
 // A fixed local pool. The calendar date and selected level choose a stable
 // puzzle; neither opening the panel nor restarting the shell changes it.
@@ -11,7 +12,7 @@ var puzzles = {
     {id:"beginner-sum-evens", topic:"Iterators", difficulty:"beginner", prerequisites:["for-range-sum", "array-first"], goal:"Use iterator adapters to filter and sum a slice.", title:"Sum the evens", description:"Return the sum of all even integers in the slice. An empty slice sums to zero.", example:"sum_evens(&[1, 2, 3, 4]) → 6", hint:"Use iter(), filter(), then sum().", source:"pub fn sum_evens(values: &[i32]) -> i32 {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(sum_evens(&[1, 2, 3, 4]), 6); }\n#[test]\nfn empty() { assert_eq!(sum_evens(&[]), 0); }\n#[test]\nfn negatives() { assert_eq!(sum_evens(&[-4, -3, 2]), -2); }"},
     {id:"beginner-reverse-words", topic:"Strings and collections", difficulty:"beginner", prerequisites:["static-greeting"], goal:"Split text into words and rebuild it in a new order.", title:"Reverse words", description:"Reverse the order of whitespace-separated words, joining them with one space.", example:"reverse_words(\"  rust is fun \" ) → \"fun is rust\"", hint:"split_whitespace() gives you an iterator; collect into a Vec and reverse it.", source:"pub fn reverse_words(input: &str) -> String {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(reverse_words(\"  rust is fun \"), \"fun is rust\"); }\n#[test]\nfn empty() { assert_eq!(reverse_words(\" \"), \"\"); }"},
     {id:"beginner-first-duplicate", topic:"Hash sets", difficulty:"beginner", prerequisites:["array-first"], goal:"Use a set to detect repeated values while traversing a slice.", title:"First duplicate", description:"Return the first value encountered for a second time, or None if every value is unique.", example:"first_duplicate(&[3, 1, 4, 1, 3]) → Some(1)", hint:"A HashSet records values already seen.", source:"pub fn first_duplicate(values: &[i32]) -> Option<i32> {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(first_duplicate(&[3, 1, 4, 1, 3]), Some(1)); }\n#[test]\nfn unique() { assert_eq!(first_duplicate(&[1, 2, 3]), None); }"}
-  ],
+  ].concat(BeginnerOwnership.lessons),
   intermediate: [
     {id:"intermediate-balanced-brackets", topic:"Stacks", difficulty:"intermediate", prerequisites:["beginner-reverse-words"], goal:"Use a stack to validate nested delimiters.", title:"Balanced brackets", description:"Check whether (), [], and {} are correctly nested. Ignore all other characters.", example:"balanced(\"{a[(b)]}\") → true", hint:"Push opening brackets onto a stack; each closing bracket must match the top.", source:"pub fn balanced(input: &str) -> bool {\n    todo!()\n}\n", tests:"#[test]\nfn nested() { assert!(balanced(\"{a[(b)]}\")); }\n#[test]\nfn crossed() { assert!(!balanced(\"([)]\")); }\n#[test]\nfn unfinished() { assert!(!balanced(\"(()\")); }"},
     {id:"intermediate-group-anagrams", topic:"Hash maps", difficulty:"intermediate", prerequisites:["beginner-reverse-words"], goal:"Group values by a computed key with a hash map.", title:"Group anagrams", description:"Group words with the same letters. Sort words within each group and sort groups by their first word. Input contains lowercase ASCII words.", example:"group_anagrams(&[\"eat\", \"tea\", \"cat\"]) → [[\"cat\"], [\"eat\", \"tea\"]]", hint:"Use sorted bytes as a HashMap key, then sort the output.", source:"pub fn group_anagrams(words: &[&str]) -> Vec<Vec<String>> {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(group_anagrams(&[\"eat\", \"tea\", \"cat\"]), vec![vec![\"cat\"], vec![\"eat\", \"tea\"]]); }\n#[test]\nfn empty() { assert!(group_anagrams(&[]).is_empty()); }"},
@@ -32,7 +33,9 @@ var puzzles = {
 function puzzleFor(date, level) {
   var chosen = puzzles[level] ? level : "beginner"
   var day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000)
-  return puzzles[chosen][((day % puzzles[chosen].length) + puzzles[chosen].length) % puzzles[chosen].length]
+  // Keep the three original Beginner daily slots stable when the learning path grows.
+  var pool = chosen === "beginner" ? puzzles.beginner.slice(0, 3) : puzzles[chosen]
+  return pool[((day % pool.length) + pool.length) % pool.length]
 }
 
 function dateKey(date) {
