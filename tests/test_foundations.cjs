@@ -15,7 +15,8 @@ function load(filename, globals = {}) {
 }
 const foundations = load("Foundations.js");
 const ownership = load("BeginnerOwnership.js");
-const daily = load("Puzzles.js", {Foundations: foundations, BeginnerOwnership: ownership});
+const errors = load("IntermediateErrors.js");
+const daily = load("Puzzles.js", {Foundations: foundations, BeginnerOwnership: ownership, IntermediateErrors: errors});
 const lessons = foundations.lessons;
 let checks = 0;
 function check(name, test) { test(); checks++; console.log(`PASS ${name}`); }
@@ -35,7 +36,8 @@ check("Foundations is a level in the existing daily catalog", () => {
   assert.deepEqual(Array.from(daily.levels), ["foundations", "beginner", "intermediate", "advanced", "pro"]);
   assert.equal(daily.puzzles.foundations, lessons);
   assert.equal(daily.puzzles.beginner.length, 6);
-  for (const level of ["intermediate", "advanced", "pro"]) assert.equal(daily.puzzles[level].length, 3);
+  assert.equal(daily.puzzles.intermediate.length, 5);
+  for (const level of ["advanced", "pro"]) assert.equal(daily.puzzles[level].length, 3);
 });
 check("every puzzle has stable learning metadata", () => {
   const all = daily.levels.flatMap(level => daily.puzzles[level].map(p => ({level, puzzle: p})));
@@ -47,7 +49,8 @@ check("every puzzle has stable learning metadata", () => {
     "beginner-reverse-words", "beginner-first-duplicate",
     "beginner-owned-exclamation", "beginner-first-word-borrow", "beginner-mutable-borrow",
     "intermediate-balanced-brackets", "intermediate-group-anagrams",
-    "intermediate-merge-intervals", "advanced-longest-unique-substring",
+    "intermediate-merge-intervals", "intermediate-parse-age",
+    "intermediate-checked-sum", "advanced-longest-unique-substring",
     "advanced-coin-change", "advanced-topological-order", "pro-lru-cache",
     "pro-dijkstra-shortest-paths", "pro-edit-distance",
   ]);
@@ -76,12 +79,14 @@ check("every puzzle has stable learning metadata", () => {
   }
   for (const id of ids) visit(id);
 });
-check("new learning-path lessons do not change existing Beginner daily picks", () => {
-  const oldPool = daily.puzzles.beginner.slice(0, 3);
-  for (let i = 0; i < 45; i++) {
-    const date = new Date(2026, 10, 15 + i);
-    const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
-    assert.equal(daily.puzzleFor(date, "beginner"), oldPool[day % 3]);
+check("new learning-path lessons do not change existing daily picks", () => {
+  for (const level of ["beginner", "intermediate"]) {
+    const oldPool = daily.puzzles[level].slice(0, 3);
+    for (let i = 0; i < 45; i++) {
+      const date = new Date(2026, 10, 15 + i);
+      const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+      assert.equal(daily.puzzleFor(date, level), oldPool[day % 3]);
+    }
   }
 });
 check("stable within local day; ten-day rotation covers every Foundations puzzle", () => {
