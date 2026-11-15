@@ -16,7 +16,9 @@ function load(filename, globals = {}) {
 const foundations = load("Foundations.js");
 const ownership = load("BeginnerOwnership.js");
 const errors = load("IntermediateErrors.js");
-const daily = load("Puzzles.js", {Foundations: foundations, BeginnerOwnership: ownership, IntermediateErrors: errors});
+const advanced = load("AdvancedLessons.js");
+const daily = load("Puzzles.js", {Foundations: foundations, BeginnerOwnership: ownership,
+  IntermediateErrors: errors, AdvancedLessons: advanced});
 const lessons = foundations.lessons;
 let checks = 0;
 function check(name, test) { test(); checks++; console.log(`PASS ${name}`); }
@@ -37,7 +39,7 @@ check("Foundations is a level in the existing daily catalog", () => {
   assert.equal(daily.puzzles.foundations, lessons);
   assert.equal(daily.puzzles.beginner.length, 6);
   assert.equal(daily.puzzles.intermediate.length, 5);
-  for (const level of ["advanced", "pro"]) assert.equal(daily.puzzles[level].length, 3);
+  for (const level of ["advanced", "pro"]) assert.equal(daily.puzzles[level].length, 4);
 });
 check("every puzzle has stable learning metadata", () => {
   const all = daily.levels.flatMap(level => daily.puzzles[level].map(p => ({level, puzzle: p})));
@@ -51,8 +53,9 @@ check("every puzzle has stable learning metadata", () => {
     "intermediate-balanced-brackets", "intermediate-group-anagrams",
     "intermediate-merge-intervals", "intermediate-parse-age",
     "intermediate-checked-sum", "advanced-longest-unique-substring",
-    "advanced-coin-change", "advanced-topological-order", "pro-lru-cache",
-    "pro-dijkstra-shortest-paths", "pro-edit-distance",
+    "advanced-coin-change", "advanced-topological-order", "advanced-article-summary",
+    "pro-lru-cache", "pro-dijkstra-shortest-paths", "pro-edit-distance",
+    "pro-scoped-parallel-sum",
   ]);
   const byId = new Map(all.map(({puzzle}) => [puzzle.id, puzzle]));
   assert.equal(byId.size, all.length);
@@ -80,7 +83,7 @@ check("every puzzle has stable learning metadata", () => {
   for (const id of ids) visit(id);
 });
 check("new learning-path lessons do not change existing daily picks", () => {
-  for (const level of ["beginner", "intermediate"]) {
+  for (const level of ["beginner", "intermediate", "advanced", "pro"]) {
     const oldPool = daily.puzzles[level].slice(0, 3);
     for (let i = 0; i < 45; i++) {
       const date = new Date(2026, 10, 15 + i);
