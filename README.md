@@ -209,6 +209,7 @@ omarchy plugin validate .
 python -m unittest discover -s tests
 node tests/test_foundations.cjs
 node tests/test_editor_source.cjs
+node tests/test_drafts.cjs
 node tests/test_rust_syntax.cjs
 bash -n open-challenge.sh run-tests.sh
 bash tests/fresh_install_smoke.sh
