@@ -39,7 +39,7 @@ check("Foundations is a level in the existing daily catalog", () => {
   assert.equal(daily.puzzles.foundations, lessons);
   assert.equal(daily.puzzles.beginner.length, 6);
   assert.equal(daily.puzzles.intermediate.length, 5);
-  for (const level of ["advanced", "pro"]) assert.equal(daily.puzzles[level].length, 4);
+  for (const level of ["advanced", "pro"]) assert.equal(daily.puzzles[level].length, 5);
 });
 check("every puzzle has stable learning metadata", () => {
   const all = daily.levels.flatMap(level => daily.puzzles[level].map(p => ({level, puzzle: p})));
@@ -54,8 +54,9 @@ check("every puzzle has stable learning metadata", () => {
     "intermediate-merge-intervals", "intermediate-parse-age",
     "intermediate-checked-sum", "advanced-longest-unique-substring",
     "advanced-coin-change", "advanced-topological-order", "advanced-article-summary",
+    "advanced-normalize-all",
     "pro-lru-cache", "pro-dijkstra-shortest-paths", "pro-edit-distance",
-    "pro-scoped-parallel-sum",
+    "pro-scoped-parallel-sum", "pro-top-k-frequent",
   ]);
   const byId = new Map(all.map(({puzzle}) => [puzzle.id, puzzle]));
   assert.equal(byId.size, all.length);

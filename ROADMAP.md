@@ -4,7 +4,7 @@ This is the development plan for the Omarchy plugin. Milestones are ordered by d
 
 ## Current state
 
-Rustling has a top-bar widget, an offline daily challenge picker and learning path, five selectable levels, a built-in editor with syntax colors and line numbers, Cargo test output, and rust-analyzer completion. Passing tests record completion locally and offer the next unsolved puzzle; the path lists completed and upcoming work. The editor hides puzzle tests while keeping them available to the test runner. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner has six, including an ownership and borrowing arc; Intermediate has five, including a Result and Option arc; Advanced and Pro have four each, including traits and scoped threads. The daily option still uses the calendar date, and the original daily rotations are preserved. Installed Git checkouts update through Omarchy's plugin command; symlinked plugin folders are rejected by its validator.
+Rustling has a top-bar widget, an offline daily challenge picker and learning path, five selectable levels, a built-in editor with syntax colors and line numbers, Cargo test output, and rust-analyzer completion. Passing tests record completion locally and offer the next unsolved puzzle; the path lists completed and upcoming work. The editor hides puzzle tests while keeping them available to the test runner. Every puzzle has a stable ID and learning metadata, and its goal appears in the popup. Foundations has ten lessons; Beginner has six, including an ownership and borrowing arc; Intermediate, Advanced, and Pro have five each, including errors, generic iterators, scoped threads, and ranking algorithms. The daily option still uses the calendar date, and the original daily rotations are preserved. Installed Git checkouts update through Omarchy's plugin command; symlinked plugin folders are rejected by its validator.
 
 ## 1. Make installation and updates dependable
 
@@ -18,7 +18,7 @@ Rustling has a top-bar widget, an offline daily challenge picker and learning pa
 ## 2. Build a learning path that progresses
 
 - [x] Give every puzzle a stable ID and explicit topic, difficulty, prerequisites, and learning goal.
-- [ ] Expand the four non-Foundations levels beyond their current three-challenge loops, covering Rust ownership, borrowing, collections, errors, traits, iterators, concurrency, and practical algorithms in a deliberate order. All four levels now have more than three learning-path puzzles, including ownership, errors, traits, and concurrency; they still need deeper coverage and progression.
+- [ ] Expand the four non-Foundations levels beyond their current three-challenge loops, covering Rust ownership, borrowing, collections, errors, traits, iterators, concurrency, and practical algorithms in a deliberate order. All four levels now have at least five learning-path puzzles, with new generic iterator and frequency-ranking work; they still need deeper coverage and progression.
 - [x] Record completion per puzzle after a passing test run, and let users revisit completed puzzles.
 - [x] Choose the next challenge from the user's progress and chosen level; keep a daily challenge option for users who prefer it.
 - [x] Let users inspect their path and upcoming topics inside the plugin.

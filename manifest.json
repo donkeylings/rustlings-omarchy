@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "community.rustling",
   "name": "Rustling",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "author": "Rustling contributors",
   "description": "Offline Rust puzzles with daily and learning path modes",
   "kinds": ["bar-widget"],
