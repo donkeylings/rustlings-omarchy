@@ -9,10 +9,12 @@ const {spawnSync} = require("node:child_process");
 const script = fs.readFileSync(path.join(__dirname, "..", "AdvancedLessons.js"), "utf8");
 const context = vm.createContext({});
 vm.runInContext(script.replace(/^\.pragma library\s*/m, ""), context);
-const lessons = [...context.traits, ...context.concurrency];
+const lessons = [...context.traits, ...context.generics, ...context.concurrency, ...context.algorithms];
 const solutions = {
   "advanced-article-summary": "pub trait Summary { fn summary(&self) -> String; } pub struct Article { pub title: String, pub author: String } impl Summary for Article { fn summary(&self) -> String { format!(\"{} — {}\", self.title, self.author) } }",
+  "advanced-normalize-all": "pub fn normalize_all<T: AsRef<str>>(items: &[T]) -> Vec<String> { items.iter().map(|item| item.as_ref().trim().to_lowercase()).collect() }",
   "pro-scoped-parallel-sum": "pub fn parallel_sum(values: &[i64]) -> i64 { let (first, second) = values.split_at(values.len() / 2); std::thread::scope(|scope| { let left = scope.spawn(|| first.iter().sum::<i64>()); let right = scope.spawn(|| second.iter().sum::<i64>()); left.join().unwrap() + right.join().unwrap() }) }",
+  "pro-top-k-frequent": "pub fn top_k(values: &[i32], k: usize) -> Vec<i32> { let mut counts = std::collections::HashMap::new(); for &value in values { *counts.entry(value).or_insert(0usize) += 1; } let mut ranked: Vec<_> = counts.into_iter().collect(); ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))); ranked.into_iter().take(k).map(|(value, _)| value).collect() }",
 };
 
 assert.deepEqual(lessons.map(lesson => lesson.id), Object.keys(solutions));
@@ -39,4 +41,4 @@ try {
       `${lesson.id} ${variant}: ${ran.stdout}${ran.stderr}`);
   }
 } finally { fs.rmSync(tmp, {recursive:true, force:true}); }
-console.log("Trait and concurrency lessons: starter failures and solutions verified.");
+console.log("Advanced and Pro lessons: starter failures and solutions verified.");

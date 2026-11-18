@@ -27,3 +27,31 @@ var concurrency = [
     tests: "#[test]\nfn even() { assert_eq!(parallel_sum(&[1, 2, 3, 4]), 10); }\n#[test]\nfn odd_and_negative() { assert_eq!(parallel_sum(&[-3, 8, 2]), 7); }\n#[test]\nfn empty() { assert_eq!(parallel_sum(&[]), 0); }"
   }
 ]
+
+var generics = [
+  {
+    id: "advanced-normalize-all", topic: "Generic traits and iterators", difficulty: "advanced",
+    prerequisites: ["advanced-article-summary", "beginner-reverse-words"],
+    goal: "Combine an AsRef<str> trait bound with iterator adapters.",
+    title: "Normalize every label",
+    description: "Accept a slice of string-like values. Trim surrounding whitespace and lowercase each value, preserving order and empty strings. Work with both &str and String inputs.",
+    example: "normalize_all(&[\" Rust \", \"Å\"]) → [\"rust\", \"å\"]",
+    hint: "Use items.iter().map(...).collect(). Inside map, call as_ref(), trim(), and to_lowercase().",
+    source: "pub fn normalize_all<T: AsRef<str>>(items: &[T]) -> Vec<String> {\n    // TODO: transform each borrowed value without changing the input.\n    todo!()\n}\n",
+    tests: "#[test]\nfn string_slices() { assert_eq!(normalize_all(&[\" Rust \", \"Å\"]), vec![\"rust\", \"å\"]); }\n#[test]\nfn owned_strings() { let items = vec![String::from(\" Hi \"), String::new()]; assert_eq!(normalize_all(&items), vec![\"hi\", \"\"]); assert_eq!(items[0], \" Hi \" ); }\n#[test]\nfn empty() { let items: Vec<String> = vec![]; assert!(normalize_all(&items).is_empty()); }"
+  }
+]
+
+var algorithms = [
+  {
+    id: "pro-top-k-frequent", topic: "Hash maps and ranking", difficulty: "pro",
+    prerequisites: ["intermediate-group-anagrams", "advanced-normalize-all"],
+    goal: "Count values and apply a deterministic ordering to the results.",
+    title: "Top K frequent values",
+    description: "Return up to k distinct values ordered by frequency descending. Break frequency ties by numeric value ascending. Return an empty vector when k is zero or the input is empty.",
+    example: "top_k(&[4, 4, 1, 1, 3], 2) → [1, 4]",
+    hint: "Count into a HashMap, collect (value, count) pairs, sort by count descending then value ascending, and take k values.",
+    source: "pub fn top_k(values: &[i32], k: usize) -> Vec<i32> {\n    // TODO: count frequencies and rank with a stable tie rule.\n    todo!()\n}\n",
+    tests: "#[test]\nfn ties() { assert_eq!(top_k(&[4, 4, 1, 1, 3], 2), vec![1, 4]); }\n#[test]\nfn more_than_distinct() { assert_eq!(top_k(&[3, 3, 2, 2, 1], 5), vec![2, 3, 1]); }\n#[test]\nfn empty_or_zero() { assert!(top_k(&[], 3).is_empty()); assert!(top_k(&[1, 1], 0).is_empty()); }\n#[test]\nfn negatives() { assert_eq!(top_k(&[-2, 1, -2, 1], 2), vec![-2, 1]); }"
+  }
+]
