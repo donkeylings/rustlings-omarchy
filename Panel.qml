@@ -20,6 +20,7 @@ Panel {
   property bool openingEditor: false
   property bool skipInitialCheck: false
   property bool hintShown: false
+  property bool testsShown: false
   property bool solutionShown: false
   property bool solutionConfirmShown: false
   property bool resetConfirmShown: false
@@ -46,6 +47,7 @@ Panel {
     comment: lightCodeTheme ? "#596170" : "#9ca3af",
     macro: lightCodeTheme ? "#92400e" : "#fbbf24"
   })
+  readonly property string highlightedTests: RustSyntax.toHtml(hiddenTests, syntaxColors)
   readonly property string dataPath: Quickshell.env("HOME") + "/.local/share/rustling"
   readonly property string workPath: dataPath + "/rustlings"
   readonly property string wrapperPath: Qt.resolvedUrl("rustlings_wrapper.py").toString().replace(/^file:\/\//, "")
@@ -95,6 +97,7 @@ Panel {
       var parts = EditorSource.splitRustlings(text(), root.exercise.test)
       root.savedText = parts.source
       root.hiddenTests = parts.hiddenTests
+      root.testsShown = false
       editor.text = parts.source
       editor.cursorPosition = 0
       root.editorOpen = true
@@ -122,7 +125,7 @@ Panel {
   Component.onCompleted: { ensureProc.command = ["python3", wrapperPath, "ensure"]; ensureProc.running = true }
   onSyntaxColorsChanged: codeHighlightTimer.restart()
   onExerciseChanged: {
-    hintShown = false; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""
+    hintShown = false; testsShown = false; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""
     if (pendingEditorId !== "") Qt.callLater(root.openPendingEditor)
   }
   onOpenedChanged: if (opened) schedulePathScroll()
@@ -182,6 +185,7 @@ Panel {
   }
   function openEditor() {
     if (!exercise || openingEditor || editorOpen || updateProc.running || ensureProc.running) return
+    testsShown = false
     openingEditor = true
     sourceFile.reload()
   }
@@ -189,6 +193,7 @@ Panel {
     if (!editorOpen) return true
     if (!saveEditor()) return false
     editorOpen = false
+    testsShown = false
     return true
   }
   function saveEditor() {
@@ -253,7 +258,7 @@ Panel {
     onExited: function(code) {
       statusFile.reload()
       root.runStatus = code === 0 ? "Completed!" : "Rustlings check did not pass"
-      Qt.callLater(function() { if (root.editorOpen && root.opened) editor.forceActiveFocus() })
+      Qt.callLater(function() { if (root.editorOpen && root.opened && !root.testsShown) editor.forceActiveFocus() })
     }
   }
   Process {
@@ -357,6 +362,7 @@ Panel {
           Button { visible: root.editorOpen; text: "Back"; onClicked: root.leaveEditor() }
           Button { visible: root.editorOpen; text: "Save"; onClicked: root.saveEditor() }
           Button { visible: root.editorOpen; text: "Run"; selected: true; enabled: !testProc.running; onClicked: root.runTests() }
+          Button { visible: root.editorOpen && root.hiddenTests !== ""; text: root.testsShown ? "Back to code" : "View tests"; onClicked: { root.testsShown = !root.testsShown; if (!root.testsShown) editor.forceActiveFocus() } }
           Button { text: "Reset…"; enabled: !previewProc.running && !resetProc.running && !testProc.running; onClicked: root.previewReset() }
         }
         Button {
@@ -409,6 +415,7 @@ Panel {
           spacing: Style.space(5)
           Controls.ScrollView {
             id: codeScroll
+            visible: !root.testsShown
             width: parent.width
             height: Style.space(root.runOutput !== "" ? (root.outputExpanded ? 180 : 270) : 340)
             clip: true
@@ -466,6 +473,23 @@ Panel {
               }
               Keys.onTabPressed: function(event) { root.changeIndent(!!(event.modifiers & Qt.ShiftModifier)); event.accepted = true }
               Keys.onBacktabPressed: function(event) { root.changeIndent(true); event.accepted = true }
+            }
+          }
+          Controls.ScrollView {
+            visible: root.testsShown && root.hiddenTests !== ""
+            width: parent.width
+            height: codeScroll.height
+            clip: true
+            background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
+            Controls.TextArea {
+              text: root.highlightedTests !== "" ? root.highlightedTests : root.hiddenTests
+              readOnly: true
+              selectByMouse: true
+              textFormat: root.highlightedTests !== "" ? TextEdit.RichText : TextEdit.PlainText
+              wrapMode: TextEdit.NoWrap
+              color: Commons.Color.foreground
+              font.family: "JetBrainsMono Nerd Font"
+              font.pixelSize: Style.font.body
             }
           }
         }
