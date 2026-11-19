@@ -51,6 +51,32 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(result["conflicts"], ["exercises/00_intro/intro2.rs"])
         self.assertIn("new upstream", upstream.read_text())
 
+    def test_reset_previews_restores_and_marks_only_one_exercise_pending(self):
+        wrapper.ensure()
+        exercise = wrapper.WORK / "exercises/00_intro/intro2.rs"
+        exercise.write_text("fn main() { println!(\"my work\"); }\n")
+        state = wrapper.WORK / ".rustlings-state.txt"
+        state.write_text("DON'T EDIT THIS FILE!\n\nintro2\n\nintro1\nintro2\n")
+        preview = wrapper.reset_preview("intro2")
+        self.assertIn("my work", preview["current"])
+        self.assertNotIn("my work", preview["original"])
+        wrapper.reset("intro2", preview["current_hash"], preview["original_hash"])
+        self.assertEqual(exercise.read_text(), preview["original"])
+        self.assertEqual(wrapper.state(wrapper.metadata(wrapper.WORK)), ["intro1"])
+        backups = list((wrapper.DATA / "reset-backups").glob("intro2-*.rs"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(), preview["current"])
+
+    def test_reset_rejects_stale_preview_without_replacing_file(self):
+        wrapper.ensure()
+        exercise = wrapper.WORK / "exercises/00_intro/intro2.rs"
+        preview = wrapper.reset_preview("intro2")
+        exercise.write_text("newer edit\n")
+        with self.assertRaisesRegex(ValueError, "changed since the preview"):
+            wrapper.reset("intro2", preview["current_hash"], preview["original_hash"])
+        self.assertEqual(exercise.read_text(), "newer edit\n")
+        self.assertFalse((wrapper.DATA / "reset-backups").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,8 +18,12 @@ Panel {
   property var catalog: ({exercises: [], completed: [], conflicts: []})
   property bool editorOpen: false
   property bool openingEditor: false
+  property bool skipInitialCheck: false
   property bool hintShown: false
   property bool solutionShown: false
+  property bool solutionConfirmShown: false
+  property bool resetConfirmShown: false
+  property var resetPreview: null
   property string solutionText: ""
   property string hiddenTests: ""
   property string savedText: ""
@@ -94,14 +98,16 @@ Panel {
       editor.cursorPosition = 0
       root.editorOpen = true
       root.openingEditor = false
+      var checkAfterLoad = !root.skipInitialCheck
+      root.skipInitialCheck = false
       var loadedId = root.exercise.id
       Qt.callLater(function() {
         if (!root.editorOpen || !root.exercise || root.exercise.id !== loadedId) return
         editor.forceActiveFocus()
-        root.runTests()
+        if (checkAfterLoad) root.runTests()
       })
     }
-    onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.runStatus = "Could not open the exercise file." }
+    onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.skipInitialCheck = false; root.runStatus = "Could not open the exercise file." }
   }
   FileView {
     id: solutionFile
@@ -115,7 +121,7 @@ Panel {
   Component.onCompleted: { ensureProc.command = ["python3", wrapperPath, "ensure"]; ensureProc.running = true }
   onSyntaxColorsChanged: codeHighlightTimer.restart()
   onExerciseChanged: {
-    hintShown = false; solutionShown = false; solutionText = ""
+    hintShown = false; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""
     if (pendingEditorId !== "") Qt.callLater(root.openPendingEditor)
   }
   onOpenedChanged: if (opened) schedulePathScroll()
@@ -157,7 +163,7 @@ Panel {
   function close() { if (leaveEditor()) controller.hide() }
   function toggle() { opened ? close() : open() }
   function selectExercise(id) {
-    if (testProc.running || ensureProc.running || updateProc.running || openingEditor) return false
+    if (testProc.running || resetProc.running || previewProc.running || ensureProc.running || updateProc.running || openingEditor || resetConfirmShown) return false
     if (editorOpen && !leaveEditor()) return false
     runOutput = ""; runStatus = ""
     return true
@@ -199,19 +205,33 @@ Panel {
     return true
   }
   function runTests() {
-    if (!exercise || !editorOpen || testProc.running || !saveEditor()) return
+    if (!exercise || !editorOpen || testProc.running || resetProc.running || resetConfirmShown || !saveEditor()) return
     runOutput = ""; runStatus = "Running Rustlings check…"
     testProc.command = ["python3", wrapperPath, "run", exercise.id]
     testProc.running = true
   }
   function showSolution() {
-    solutionShown = !solutionShown
-    if (solutionShown) solutionFile.reload()
+    if (solutionShown) { solutionShown = false; return }
+    solutionConfirmShown = true
   }
-  function launch() {
-    if (!exercise || !saveEditor() || launchProc.running) return
-    launchProc.command = ["code", "--new-window", workPath, workPath + "/" + exercise.path]
-    launchProc.running = true
+  function confirmSolution() {
+    solutionConfirmShown = false
+    solutionShown = true
+    solutionFile.reload()
+  }
+  function previewReset() {
+    if (!exercise || previewProc.running || resetProc.running || testProc.running || !saveEditor()) return
+    resetPreview = null
+    runStatus = "Preparing reset preview…"
+    previewProc.command = ["python3", wrapperPath, "reset-preview", exercise.id]
+    previewProc.running = true
+  }
+  function confirmReset() {
+    if (!resetPreview || !exercise || resetProc.running) return
+    resetConfirmShown = false
+    runStatus = "Resetting exercise…"
+    resetProc.command = ["python3", wrapperPath, "reset", exercise.id, resetPreview.current_hash, resetPreview.original_hash]
+    resetProc.running = true
   }
   function changeIndent(dedent) {
     var pos = editor.cursorPosition
@@ -235,7 +255,33 @@ Panel {
       Qt.callLater(function() { if (root.editorOpen && root.opened) editor.forceActiveFocus() })
     }
   }
-  Process { id: launchProc; onExited: function(code) { if (code !== 0) root.runStatus = "Could not open VS Code." } }
+  Process {
+    id: previewProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          root.resetPreview = JSON.parse(String(text || ""))
+          root.resetConfirmShown = true
+          root.runStatus = ""
+        } catch (e) { root.runStatus = "Could not preview the starter file. Try refreshing Rustlings." }
+      }
+    }
+    onExited: function(code) { if (code !== 0) { root.resetConfirmShown = false; root.runStatus = "Could not preview the starter file. Try refreshing Rustlings." } }
+  }
+  Process {
+    id: resetProc
+    onExited: function(code) {
+      if (code !== 0) { root.runStatus = "Reset failed. Preview the exercise again."; return }
+      root.resetPreview = null
+      root.runOutput = ""
+      root.runStatus = "Exercise reset. Previous work was backed up."
+      statusFile.reload()
+      root.skipInitialCheck = true
+      root.openingEditor = true
+      sourceFile.reload()
+    }
+  }
   Timer { id: codeHighlightTimer; interval: 80; onTriggered: { root.highlightedHtml = RustSyntax.toHtml(editor.text, root.syntaxColors); root.lineNumberText = RustSyntax.lineNumbers(editor.text) } }
   Timer { id: autosave; interval: 600; onTriggered: root.saveEditor() }
   Timer { id: autosaveDeadline; interval: 3000; onTriggered: root.saveEditor() }
@@ -306,12 +352,48 @@ Panel {
         Row {
           spacing: Style.space(8)
           Button { text: root.hintShown ? "Hide hint" : "Show hint"; onClicked: root.hintShown = !root.hintShown }
-          Button { text: root.solutionShown ? "Hide solution" : "Show solution"; onClicked: root.showSolution() }
-          Button { visible: !root.editorOpen; text: "Solve here"; selected: true; onClicked: root.openEditor() }
+          Button { visible: !root.editorOpen; text: "Solve"; selected: true; onClicked: root.openEditor() }
           Button { visible: root.editorOpen; text: "Back"; onClicked: root.leaveEditor() }
           Button { visible: root.editorOpen; text: "Save"; onClicked: root.saveEditor() }
           Button { visible: root.editorOpen; text: "Run"; selected: true; enabled: !testProc.running; onClicked: root.runTests() }
-          Button { text: "Open in VS Code"; onClicked: root.launch() }
+          Button { text: "Reset…"; enabled: !previewProc.running && !resetProc.running && !testProc.running; onClicked: root.previewReset() }
+        }
+        Button {
+          text: root.solutionShown ? "Hide reference solution" : "Reveal reference solution…"
+          foreground: Commons.Color.muted
+          onClicked: root.showSolution()
+        }
+        Column {
+          visible: root.solutionConfirmShown
+          width: parent.width
+          spacing: Style.space(6)
+          Text { width: parent.width; text: "Reveal the reference solution? Try the hint and compiler feedback first—the point is to learn by working through the exercise."; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
+          Row {
+            spacing: Style.space(8)
+            Button { text: "No, keep trying"; selected: true; onClicked: root.solutionConfirmShown = false }
+            Button { text: "Yes, show solution"; onClicked: root.confirmSolution() }
+          }
+        }
+        Column {
+          visible: root.resetConfirmShown && root.resetPreview !== null
+          width: parent.width
+          spacing: Style.space(6)
+          Text { width: parent.width; text: root.resetPreview ? "Reset " + root.resetPreview.path + "? This replaces your current code and marks the exercise pending. A backup of your code will be saved." : ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
+          Text { text: "Your current file"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
+          Controls.ScrollView {
+            width: parent.width; height: Style.space(100); clip: true
+            Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.current, root.exercise.test).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
+          }
+          Text { text: "Starter file to restore"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
+          Controls.ScrollView {
+            width: parent.width; height: Style.space(100); clip: true
+            Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.original, root.exercise.test).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
+          }
+          Row {
+            spacing: Style.space(8)
+            Button { text: "Cancel"; selected: true; onClicked: root.resetConfirmShown = false }
+            Button { text: "Reset exercise"; onClicked: root.confirmReset() }
+          }
         }
         Controls.ScrollView {
           visible: root.solutionShown
@@ -321,7 +403,7 @@ Panel {
           Controls.TextArea { text: root.solutionText; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; color: Commons.Color.foreground; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
         }
         Column {
-          visible: root.editorOpen
+          visible: root.editorOpen && !root.resetConfirmShown
           width: parent.width
           spacing: Style.space(5)
           Controls.ScrollView {
@@ -332,7 +414,7 @@ Panel {
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
             Controls.TextArea {
               id: editor
-              readOnly: testProc.running
+              readOnly: testProc.running || resetProc.running
               activeFocusOnTab: false
               Keys.priority: Keys.BeforeItem
               textFormat: TextEdit.PlainText
