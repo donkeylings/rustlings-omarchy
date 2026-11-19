@@ -206,6 +206,8 @@ Panel {
   }
   function openEditor() {
     if (!exercise || openingEditor || editorOpen || updateProc.running || ensureProc.running) return
+    // Keep the implicit first-unfinished selection stable when progress updates.
+    if (hostWidget && selectedId !== exercise.id && !hostWidget.selectExercise(exercise.id)) return
     testsShown = false
     openingEditor = true
     sourceFile.reload()
