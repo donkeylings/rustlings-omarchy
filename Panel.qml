@@ -416,6 +416,7 @@ Panel {
             text: root.exercise ? RustSyntax.toProseHtml(root.exercise.instructions, root.syntaxColors) : ""
             readOnly: true
             textFormat: TextEdit.RichText
+            onLinkActivated: function(link) { Qt.openUrlExternally(link) }
             wrapMode: TextEdit.Wrap
             color: Commons.Color.foreground
             font.family: Style.font.family
@@ -429,7 +430,18 @@ Panel {
           Text { text: "Task notes"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
           Text { width: parent.width; text: root.taskNotes; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
         }
-        Text { visible: root.hintShown && root.exercise; width: parent.width; textFormat: Text.RichText; text: root.exercise ? RustSyntax.toProseHtml(root.exercise.hint, root.syntaxColors) : ""; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
+        Text {
+          visible: root.hintShown && root.exercise
+          width: parent.width
+          textFormat: Text.RichText
+          text: root.exercise ? RustSyntax.toProseHtml(root.exercise.hint, root.syntaxColors) : ""
+          onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+          linkColor: Commons.Color.accent
+          wrapMode: Text.WordWrap
+          color: Commons.Color.foreground
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
         Row {
           spacing: Style.space(8)
           Button { text: root.hintShown ? "Hide hint" : "Show hint"; onClicked: root.hintShown = !root.hintShown }

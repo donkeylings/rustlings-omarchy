@@ -77,7 +77,25 @@ function toHtml(source, colors, prose) {
 }
 
 // Rich text in explanatory paragraphs must keep ordinary spaces so it wraps.
-function toProseHtml(source, colors) { return toHtml(source, colors, true) }
+function toProseHtml(source, colors) {
+  if (source.length > 40000) return ""
+  var urls = /\bhttps?:\/\/[^\s<>"'`]+/g
+  var output = []
+  var end = 0
+  var match
+  while ((match = urls.exec(source)) !== null) {
+    var url = match[0].replace(/[.,;:!?]+$/, "")
+    // Keep balanced URL parentheses, but leave prose punctuation outside links.
+    while (url.endsWith(")") && url.split(")").length > url.split("(").length)
+      url = url.slice(0, -1)
+    output.push(toHtml(source.slice(end, match.index), colors, true))
+    var escaped = escapeHtml(url, true)
+    output.push('<a href="' + escaped + '">' + escaped + '</a>')
+    end = match.index + url.length
+  }
+  output.push(toHtml(source.slice(end), colors, true))
+  return output.join("")
+}
 
 function lineNumbers(source) {
   if (source.length > 40000) return ""
