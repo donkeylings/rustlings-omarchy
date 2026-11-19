@@ -3,10 +3,11 @@
 .import "BeginnerOwnership.js" as BeginnerOwnership
 .import "IntermediateErrors.js" as IntermediateErrors
 .import "AdvancedLessons.js" as AdvancedLessons
+.import "Rustlings.js" as Rustlings
 
 // A fixed local pool. The calendar date and selected level choose a stable
 // puzzle; neither opening the panel nor restarting the shell changes it.
-var levels = ["foundations", "beginner", "intermediate", "advanced", "pro"]
+var levels = ["foundations", "beginner", "intermediate", "advanced", "pro", "rustlings"]
 
 var puzzles = {
   foundations: Foundations.lessons,
@@ -29,7 +30,8 @@ var puzzles = {
     {id:"pro-lru-cache", topic:"Data structures", difficulty:"pro", prerequisites:["beginner-first-duplicate", "intermediate-balanced-brackets"], goal:"Coordinate lookup and recency to evict the least recently used item.", title:"LRU cache", description:"Implement an LRU cache for i32 keys and values. get refreshes recency; put updates or inserts; when full, evict the least recently used key. Capacity is positive.", example:"put(1, 10); put(2, 20); get(1); put(3, 30) → get(2) is None", hint:"Correctness first: HashMap plus VecDeque is enough, even if operations are linear.", source:"pub struct LruCache {\n    // Add fields.\n}\nimpl LruCache {\n    pub fn new(capacity: usize) -> Self { todo!() }\n    pub fn get(&mut self, key: i32) -> Option<i32> { todo!() }\n    pub fn put(&mut self, key: i32, value: i32) { todo!() }\n}\n", tests:"#[test]\nfn eviction() { let mut c = LruCache::new(2); c.put(1, 10); c.put(2, 20); assert_eq!(c.get(1), Some(10)); c.put(3, 30); assert_eq!(c.get(2), None); }\n#[test]\nfn update() { let mut c = LruCache::new(1); c.put(1, 10); c.put(1, 11); assert_eq!(c.get(1), Some(11)); }"},
     {id:"pro-dijkstra-shortest-paths", topic:"Graph algorithms", difficulty:"pro", prerequisites:["advanced-topological-order"], goal:"Find shortest paths with a priority queue.", title:"Dijkstra shortest paths", description:"For a directed graph with nonnegative weights, return shortest distances from start. Unreachable nodes are None. Nodes are 0..n.", example:"shortest_paths(3, &[(0,1,4),(0,2,1),(2,1,2)], 0) → [Some(0), Some(3), Some(1)]", hint:"Use BinaryHeap with Reverse and skip stale queue entries.", source:"pub fn shortest_paths(n: usize, edges: &[(usize, usize, u64)], start: usize) -> Vec<Option<u64>> {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(shortest_paths(3, &[(0,1,4),(0,2,1),(2,1,2)], 0), vec![Some(0), Some(3), Some(1)]); }\n#[test]\nfn unreachable() { assert_eq!(shortest_paths(2, &[], 0), vec![Some(0), None]); }"},
     {id:"pro-edit-distance", topic:"Dynamic programming", difficulty:"pro", prerequisites:["advanced-coin-change"], goal:"Compute string edit distance with a dynamic programming table.", title:"Edit distance", description:"Return the minimum insertions, deletions, and substitutions to turn one Unicode string into another. Count Unicode scalar values, not bytes.", example:"edit_distance(\"kitten\", \"sitting\") → 3", hint:"Use dynamic programming over Vec<char>; each cell depends on three neighbors.", source:"pub fn edit_distance(a: &str, b: &str) -> usize {\n    todo!()\n}\n", tests:"#[test]\nfn sample() { assert_eq!(edit_distance(\"kitten\", \"sitting\"), 3); }\n#[test]\nfn unicode() { assert_eq!(edit_distance(\"å\", \"a\"), 1); }\n#[test]\nfn empty() { assert_eq!(edit_distance(\"\", \"abc\"), 3); }"}
-  ].concat(AdvancedLessons.concurrency, AdvancedLessons.algorithms)
+  ].concat(AdvancedLessons.concurrency, AdvancedLessons.algorithms),
+  rustlings: Rustlings.lessons
 }
 
 function puzzleFor(date, level) {

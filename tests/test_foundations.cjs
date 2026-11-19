@@ -17,8 +17,9 @@ const foundations = load("Foundations.js");
 const ownership = load("BeginnerOwnership.js");
 const errors = load("IntermediateErrors.js");
 const advanced = load("AdvancedLessons.js");
+const rustlings = load("Rustlings.js");
 const daily = load("Puzzles.js", {Foundations: foundations, BeginnerOwnership: ownership,
-  IntermediateErrors: errors, AdvancedLessons: advanced});
+  IntermediateErrors: errors, AdvancedLessons: advanced, Rustlings: rustlings});
 const lessons = foundations.lessons;
 let checks = 0;
 function check(name, test) { test(); checks++; console.log(`PASS ${name}`); }
@@ -35,11 +36,12 @@ check("ten complete zero-level daily puzzles", () => {
   }
 });
 check("Foundations is a level in the existing daily catalog", () => {
-  assert.deepEqual(Array.from(daily.levels), ["foundations", "beginner", "intermediate", "advanced", "pro"]);
+  assert.deepEqual(Array.from(daily.levels), ["foundations", "beginner", "intermediate", "advanced", "pro", "rustlings"]);
   assert.equal(daily.puzzles.foundations, lessons);
   assert.equal(daily.puzzles.beginner.length, 6);
   assert.equal(daily.puzzles.intermediate.length, 5);
   for (const level of ["advanced", "pro"]) assert.equal(daily.puzzles[level].length, 5);
+  assert.equal(daily.puzzles.rustlings.length, 7);
 });
 check("every puzzle has stable learning metadata", () => {
   const all = daily.levels.flatMap(level => daily.puzzles[level].map(p => ({level, puzzle: p})));
@@ -57,6 +59,9 @@ check("every puzzle has stable learning metadata", () => {
     "advanced-normalize-all",
     "pro-lru-cache", "pro-dijkstra-shortest-paths", "pro-edit-distance",
     "pro-scoped-parallel-sum", "pro-top-k-frequent",
+    "rustlings-intro2", "rustlings-variables1", "rustlings-variables2",
+    "rustlings-variables3", "rustlings-variables4", "rustlings-variables5",
+    "rustlings-variables6",
   ]);
   const byId = new Map(all.map(({puzzle}) => [puzzle.id, puzzle]));
   assert.equal(byId.size, all.length);

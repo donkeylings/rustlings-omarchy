@@ -3,9 +3,10 @@
   "bar.title": "Rustling",
   "panel.title": "Rustling",
   "panel.version": "Version %1",
-  "panel.level": "Skill level",
+  "panel.level": "Track or skill level",
   "panel.learningGoal": "You'll learn: %1",
   "panel.example": "Example",
+  "panel.source": "Original exercise",
   "panel.hint": "Hint",
   "panel.showHint": "Show hint",
   "panel.hideHint": "Hide hint",
@@ -14,6 +15,9 @@
   "panel.back": "Back to puzzle",
   "panel.save": "Save",
   "panel.run": "Run tests",
+  "panel.check": "Check exercise",
+  "panel.compileCheck": "Compile and run the original Rustlings exercise",
+  "panel.rustMissing": "Rust is not installed; editing still works. Install Rust to check this exercise.",
   "panel.analyzing": "Starting rust-analyzer…",
   "panel.analyzerUnavailable": "Rust suggestions are unavailable",
   "panel.analyzerMissing": "rust-analyzer is not installed; editing and tests still work",
@@ -33,5 +37,6 @@
   "level.beginner": "Beginner",
   "level.intermediate": "Intermediate",
   "level.advanced": "Advanced",
-  "level.pro": "Pro"
+  "level.pro": "Pro",
+  "level.rustlings": "Rustlings"
 }

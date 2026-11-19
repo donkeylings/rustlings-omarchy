@@ -363,9 +363,9 @@ Panel {
   }
   function runTests() {
     if (!editorOpen || testProc.running || progressProc.running) return
-    if (!saveEditor()) { runStatus = saveError + " Tests were not started."; return }
+    if (!saveEditor()) { runStatus = saveError + " " + (level === "rustlings" ? "Exercise was not checked." : "Tests were not started."); return }
     runOutput = ""
-    runStatus = "Running tests…"
+    runStatus = level === "rustlings" ? "Checking exercise…" : "Running tests…"
     runningPuzzleId = puzzle.id
     runningProjectKey = projectKey
     testProc.command = [testsPath, projectDay, level, projectPuzzleId]
@@ -425,10 +425,12 @@ Panel {
     }
     onExited: function(exitCode) {
       if (exitCode === 0) {
-        root.runStatus = "Tests passed · saving progress…"
+        root.runStatus = root.level === "rustlings" ? "Exercise passed · saving progress…" : "Tests passed · saving progress…"
         progressProc.command = ["python3", root.progressPath, root.runningPuzzleId, root.runningProjectKey]
         progressProc.running = true
-      } else root.runStatus = exitCode === 3 ? strings.t("panel.cargoMissing") : "Tests did not pass"
+      } else root.runStatus = exitCode === 3
+        ? strings.t(root.level === "rustlings" ? "panel.rustMissing" : "panel.cargoMissing")
+        : (root.level === "rustlings" ? "Exercise did not pass" : "Tests did not pass")
       Qt.callLater(function() { if (root.editorOpen && root.opened) editor.forceActiveFocus() })
     }
   }
@@ -439,7 +441,8 @@ Panel {
       if (exitCode === 0) {
         progressFile.reload()
         root.runStatus = "Completed!"
-      } else root.runStatus = "Tests passed, but progress could not be saved. Check ~/.local/share/rustling/."
+      } else root.runStatus = (root.level === "rustlings" ? "Exercise passed" : "Tests passed")
+        + ", but progress could not be saved. Check ~/.local/share/rustling/."
     }
   }
 
@@ -552,8 +555,9 @@ Panel {
           font.pixelSize: Style.font.body
         }
 
-        Row {
+        Flow {
           visible: !root.editorOpen
+          width: parent.width
           spacing: Style.space(5)
           Repeater {
             model: Puzzles.levels
@@ -571,7 +575,7 @@ Panel {
           visible: !root.editorOpen
           spacing: Style.space(8)
           Button { text: "Learning path"; selected: root.mode === "path"; onClicked: root.chooseMode("path") }
-          Button { text: "Daily"; selected: root.mode === "daily"; onClicked: root.chooseMode("daily") }
+          Button { visible: root.level !== "rustlings"; text: "Daily"; selected: root.mode === "daily"; onClicked: root.chooseMode("daily") }
         }
 
         Text {
@@ -662,7 +666,7 @@ Panel {
         }
 
         Controls.ScrollView {
-          visible: root.level === "foundations"
+          visible: !!root.puzzle.theory
           width: parent.width
           height: Style.space(root.editorOpen ? 105 : 150)
           clip: true
@@ -681,7 +685,7 @@ Panel {
           visible: !root.editorOpen
           width: parent.width
           textFormat: Text.RichText
-          text: RustSyntax.toProseHtml(strings.t("panel.example") + ":  " + root.puzzle.example, root.syntaxColors)
+          text: RustSyntax.toProseHtml(strings.t(root.level === "rustlings" ? "panel.source" : "panel.example") + ":  " + root.puzzle.example, root.syntaxColors)
           wrapMode: Text.WrapAnywhere
           color: Commons.Color.foreground
           font.family: Style.font.family
@@ -689,7 +693,7 @@ Panel {
         }
 
         Text {
-          visible: root.hintShown && (!root.editorOpen || root.level === "foundations")
+          visible: root.hintShown && (!root.editorOpen || root.level === "foundations" || root.level === "rustlings")
           width: parent.width
           textFormat: Text.RichText
           text: RustSyntax.toProseHtml(strings.t("panel.hint") + ":  " + root.puzzle.hint, root.syntaxColors)
@@ -722,7 +726,7 @@ Panel {
           visible: !root.editorOpen
           width: parent.width
           textFormat: Text.PlainText
-          text: strings.t("panel.tests")
+          text: strings.t(root.level === "rustlings" ? "panel.compileCheck" : "panel.tests")
           wrapMode: Text.WordWrap
           color: Commons.Color.foreground
           font.family: Style.font.family
@@ -749,7 +753,7 @@ Panel {
             id: codeScroll
             width: parent.width
             height: Style.space(Math.max(100, (root.level === "foundations" ? 260 : 300) -
-              (root.runOutput !== "" ? 120 : 0) - (root.hintShown && root.level === "foundations" ? 60 : 0)))
+              (root.runOutput !== "" ? 120 : 0) - (root.hintShown && (root.level === "foundations" || root.level === "rustlings") ? 60 : 0)))
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
 
@@ -908,12 +912,12 @@ Panel {
             spacing: Style.space(8)
             Button { text: strings.t("panel.back"); onClicked: root.leaveEditor() }
             Button {
-              visible: root.level === "foundations"
+              visible: root.level === "foundations" || root.level === "rustlings"
               text: root.hintShown ? strings.t("panel.hideHint") : strings.t("panel.showHint")
               onClicked: root.hintShown = !root.hintShown
             }
             Button { text: strings.t("panel.save"); onClicked: root.saveEditor() }
-            Button { text: strings.t("panel.run"); selected: true; enabled: !testProc.running && !progressProc.running; onClicked: root.runTests() }
+            Button { text: strings.t(root.level === "rustlings" ? "panel.check" : "panel.run"); selected: true; enabled: !testProc.running && !progressProc.running; onClicked: root.runTests() }
             Button { text: strings.t("panel.open"); enabled: !launchProc.running; onClicked: root.launch() }
           }
 

@@ -13,7 +13,7 @@ BarWidget {
   property date today: new Date()
   readonly property string level: Puzzles.puzzles[setting("level", "beginner")]
     ? setting("level", "beginner") : "beginner"
-  readonly property string mode: setting("mode", "daily") === "path" ? "path" : "daily"
+  readonly property string mode: level === "rustlings" || setting("mode", "daily") === "path" ? "path" : "daily"
   readonly property string puzzleId: setting("puzzleId", "")
 
   function injectPanel() {
@@ -27,6 +27,7 @@ BarWidget {
 
   function setSelection(nextLevel, nextMode, nextPuzzleId) {
     if (!Puzzles.puzzles[nextLevel] || (nextMode !== "daily" && nextMode !== "path")) return false
+    if (nextLevel === "rustlings") nextMode = "path"
     // Close the built-in editor first so its text is saved to the current
     // level's project, not written into the next level's project.
     var panel = panelLoader.item
@@ -45,7 +46,7 @@ BarWidget {
 
   function setLevel(next) {
     if (!Puzzles.puzzles[next] || next === root.level) return
-    setSelection(next, mode, "")
+    setSelection(next, next === "rustlings" ? "path" : mode, "")
   }
 
   readonly property bool opened: panelLoader.item ? panelLoader.item.opened : false

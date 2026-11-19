@@ -6,8 +6,9 @@ day=$1 level=$2 title=$3 description=$4 example=$5 source=$6 tests=$7
 mode=${8:-code}
 puzzle_id=${9:-}
 [[ $day =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
-case "$level" in foundations|beginner|intermediate|advanced|pro) ;; *) exit 2 ;; esac
+case "$level" in foundations|beginner|intermediate|advanced|pro|rustlings) ;; *) exit 2 ;; esac
 case "$mode" in prepare|code) ;; *) exit 2 ;; esac
+[[ $level != rustlings || -n $puzzle_id ]] || exit 2
 
 if [[ -n $puzzle_id ]]; then
   [[ $puzzle_id =~ ^[a-z0-9][a-z0-9-]{0,79}$ ]] || exit 2
@@ -17,22 +18,42 @@ else
 fi
 mkdir -p "$project/src"
 if [[ ! -e "$project/Cargo.toml" ]]; then
-  cat > "$project/Cargo.toml" <<'EOF'
+  if [[ $level == rustlings ]]; then
+    cat > "$project/Cargo.toml" <<'EOF'
+[package]
+name = "daily_rust"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "rustlings_exercise"
+path = "src/lib.rs"
+EOF
+  else
+    cat > "$project/Cargo.toml" <<'EOF'
 [package]
 name = "daily_rust"
 version = "0.1.0"
 edition = "2021"
 EOF
+  fi
 fi
 if [[ ! -e "$project/src/lib.rs" ]]; then
-  mkdir -p "$project/tests"
-  if [[ ! -e "$project/tests/puzzle.rs" ]]; then
-    printf 'use daily_rust::*;\n\n%s\n' "$tests" > "$project/tests/puzzle.rs"
+  if [[ $level != rustlings ]]; then
+    mkdir -p "$project/tests"
+    if [[ ! -e "$project/tests/puzzle.rs" ]]; then
+      printf 'use daily_rust::*;\n\n%s\n' "$tests" > "$project/tests/puzzle.rs"
+    fi
   fi
-  printf '%s\n' "$source" > "$project/src/lib.rs"
+  if [[ $level == rustlings ]]; then printf '%s' "$source" > "$project/src/lib.rs"
+  else printf '%s\n' "$source" > "$project/src/lib.rs"; fi
 fi
 if [[ ! -e "$project/README.md" ]]; then
-  printf '# %s\n\n%s\n\nExample: %s\n\nRun `cargo test` to check your solution.\n' "$title" "$description" "$example" > "$project/README.md"
+  if [[ $level == rustlings ]]; then
+    printf '# %s\n\n%s\n\nOriginal file: %s\n\nUse Check exercise in Rustling to compile and run your solution.\n' "$title" "$description" "$example" > "$project/README.md"
+  else
+    printf '# %s\n\n%s\n\nExample: %s\n\nRun `cargo test` to check your solution.\n' "$title" "$description" "$example" > "$project/README.md"
+  fi
 fi
 
 if [[ $mode == prepare ]]; then

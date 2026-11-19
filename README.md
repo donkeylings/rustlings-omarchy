@@ -6,6 +6,28 @@ An Omarchy top-bar plugin for offline Rust coding challenges. Pick a skill level
 
 The offline catalog has ten zero-level Foundations puzzles, six Beginner puzzles, and five each at Intermediate, Advanced, and Pro. The Beginner learning-path arc teaches ownership and borrowing; the Intermediate arc teaches `Result` and `Option` for errors and overflow. Advanced adds trait implementation and generic iterator exercises; Pro adds scoped threads and deterministic frequency ranking. **Learning path** shows the first unfinished puzzle at your chosen level and lets you revisit any puzzle from the list. **Daily** selects by local calendar date and level, so it stays the same throughout the day. The four non-Foundations levels retain their original three-puzzle daily rotations, keeping existing dated projects associated with the same puzzle; the new lessons are available in the learning path. Passing tests mark a puzzle complete and offer the next unfinished one. Daily projects remain under `~/Documents/Daily Rust/<date>-<level>/`; new learning path projects live under `~/Documents/Daily Rust/puzzles/<puzzle-id>/`. Progress is saved in `~/.local/share/rustling/progress.json`. Reopening a project preserves its source file.
 
+## Official Rustlings track
+
+Choose **Rustlings** in the popup to play the first seven compile-fix exercises
+from [rust-lang/rustlings](https://github.com/rust-lang/rustlings) in their
+original order: `intro2` and `variables1` through `variables6`. Edit the
+original Rust source in Rustling's built-in editor, reveal the upstream hint if
+you need it, and press **Check exercise**. Rustling compiles and runs the file
+with `rustc`; a successful check records progress and offers the next exercise.
+Each exercise gets its own project under
+`~/Documents/Daily Rust/puzzles/rustlings-<name>/`. This track uses the
+learning path rather than the date-based daily rotation.
+
+The source and hints come from Rustlings commit
+`f7b9b3c5882a1a43275130b95142d94f847526f5`, reproduced by
+`tools/import_rustlings.py`. They are licensed under MIT; the upstream license
+is in `vendor/rustlings/LICENSE`. This first import covers the seven standalone
+compile-fix exercises above. Rustlings' remaining exercises include inline
+tests, Clippy checks, and one asynchronous exercise with input files; these
+need runner support before they can join this track.
+The track uses Rust edition 2024 and needs Rust 1.88 or newer, matching the
+upstream project's minimum version.
+
 ## Compatibility
 
 The supported baseline is **Omarchy 4.5.0-3 with its Quickshell 0.3.2**
@@ -211,6 +233,7 @@ node tests/test_foundations.cjs
 node tests/test_beginner_ownership.cjs
 node tests/test_intermediate_errors.cjs
 node tests/test_advanced_lessons.cjs
+python3 -m unittest discover -s tests -p test_rustlings.py
 node tests/test_editor_source.cjs
 node tests/test_drafts.cjs
 node tests/test_rust_syntax.cjs

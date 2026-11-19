@@ -25,6 +25,15 @@ Rustling has a top-bar widget, an offline daily challenge picker and learning pa
 
 **Done when:** a learner can finish a puzzle, see what they learned, and receive a suitable next challenge without the same short rotation.
 
+### Official Rustlings track
+
+- [x] Play the first seven official compile-fix exercises offline in the built-in editor, with their original source and hints, a compile-and-run check, separate saved projects, and progress.
+- [ ] Import the remaining standalone compile-and-run exercises from a pinned upstream release.
+- [ ] Support exercises with inline tests and Clippy checks, then the asynchronous exercise with input files, before exposing the full upstream catalog.
+- [ ] Add an upstream update check for the importer and document how exercise IDs and saved solutions survive a catalog refresh.
+
+**Done when:** every supported Rustlings exercise can be solved and checked inside Rustling without changing the original exercise source.
+
 ## 3. Strengthen the in-bar editor
 
 - [x] Add Rust syntax highlighting and line numbers that remain readable across Omarchy themes.
