@@ -24,3 +24,22 @@ assert.equal(source.join(newProject.source, newProject.hiddenTests), visible);
 const customTest = visible + "\n#[cfg(test)]\nmod my_tests { /* learner code */ }\n";
 assert.equal(source.split(customTest).source, customTest);
 console.log("Editor source splitting: 3 checks passed.");
+
+const upstream = path.join(__dirname, "..", "upstream", "exercises");
+let checked = 0;
+for (const folder of fs.readdirSync(upstream)) {
+  const dir = path.join(upstream, folder);
+  if (!fs.statSync(dir).isDirectory()) continue;
+  for (const file of fs.readdirSync(dir)) {
+    if (!file.endsWith(".rs")) continue;
+    const original = fs.readFileSync(path.join(dir, file), "utf8");
+    if (!original.includes("#[cfg(test)]")) continue;
+    const parts = source.splitRustlings(original, true);
+    assert.ok(parts.hiddenTests.includes("#[cfg(test)]"), file);
+    assert.ok(!parts.source.includes("#[cfg(test)]"), file);
+    assert.equal(source.join(parts.source, parts.hiddenTests), original, file);
+    checked++;
+  }
+}
+assert.equal(checked, 52);
+console.log("Rustlings private tests: 52 exercises checked.");
