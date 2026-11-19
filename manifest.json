@@ -4,6 +4,7 @@
   "name": "Rustling",
   "version": "2.1.1",
   "author": "Rustling contributors",
+  "license": "MIT",
   "description": "Play the official Rustlings learning path in the Omarchy bar",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },

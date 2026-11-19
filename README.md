@@ -6,6 +6,8 @@ Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) l
 
 The plugin bundles the complete upstream exercise path, hints, and solutions under `upstream/`; `upstream/REVISION` records the source commit, and `upstream/LICENSE` carries the MIT license. It works offline after installation. When you open the popup, Rustling checks the official repository at most once per day and imports new exercises and metadata into your personal workspace. If the network is unavailable, your current workspace still works. Exercise files you have edited are kept when upstream changes them; newer upstream copies can be found in `~/.local/share/rustling/upstream-git/`. The popup shows the upstream revision and update status.
 
+Rustling's own QML, Python, JavaScript, and scripts are MIT licensed under the root [`LICENSE`](LICENSE). The bundled Rustlings exercise and solution files remain under the upstream [MIT license](upstream/LICENSE), with the upstream copyright notice preserved separately.
+
 ## Install
 
 Install Rust and the official Rustlings CLI first:
