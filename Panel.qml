@@ -17,6 +17,7 @@ Panel {
   readonly property var barIdentity: hostWidget || root
   property var catalog: ({exercises: [], completed: [], conflicts: []})
   property bool editorOpen: false
+  property bool detached: false
   property bool openingEditor: false
   property bool skipInitialCheck: false
   property bool hintShown: false
@@ -27,6 +28,7 @@ Panel {
   property var resetPreview: null
   property string solutionText: ""
   property string hiddenTests: ""
+  readonly property string taskNotes: EditorSource.taskNotes(editor.text)
   property string savedText: ""
   property string highlightedHtml: ""
   property string lineNumberText: ""
@@ -138,6 +140,7 @@ Panel {
     function runTests(): void { root.runTests() }
   }
   function open() {
+    if (detached) return
     controller.show()
     schedulePathScroll()
     pendingRefresh = true
@@ -164,8 +167,26 @@ Panel {
     updateProc.command = ["python3", wrapperPath, "refresh"]
     updateProc.running = true
   }
-  function close() { if (leaveEditor()) controller.hide() }
-  function toggle() { opened ? close() : open() }
+  function close() {
+    if (detached) {
+      if (saveEditor()) detached = false
+      return
+    }
+    if (leaveEditor()) controller.hide()
+  }
+  function toggle() { opened || detached ? close() : open() }
+  function openWindow() {
+    if (detached || !saveEditor()) return
+    controller.hide()
+    detached = true
+    schedulePathScroll()
+    Qt.callLater(function() { if (root.editorOpen && !root.testsShown) editor.forceActiveFocus() })
+  }
+  function returnToPopup() {
+    if (!saveEditor()) return
+    detached = false
+    open()
+  }
   function selectExercise(id) {
     if (testProc.running || resetProc.running || previewProc.running || ensureProc.running || updateProc.running || openingEditor || resetConfirmShown) return false
     if (editorOpen && !leaveEditor()) return false
@@ -293,22 +314,57 @@ Panel {
   Timer { id: autosaveDeadline; interval: 3000; onTriggered: root.saveEditor() }
   Component.onDestruction: if (editorOpen) saveEditor()
 
+  FloatingWindow {
+    id: detachedWindow
+    visible: root.detached
+    title: "Rustling · " + (root.exercise ? root.exercise.id : "learning path")
+    color: Commons.Color.background
+    implicitWidth: 1100
+    implicitHeight: 850
+    minimumSize: Qt.size(480, 400)
+    screen: root.anchorItem && root.anchorItem.QsWindow.window ? root.anchorItem.QsWindow.window.screen : null
+    onVisibleChanged: {
+      if (!visible && root.detached) {
+        root.saveEditor()
+        root.detached = false
+      }
+    }
+
+    Item {
+      anchors.fill: parent
+      focus: true
+      Keys.onEscapePressed: root.close()
+      Flickable {
+        id: windowScroll
+        anchors.fill: parent
+        anchors.margins: Style.space(18)
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Controls.ScrollBar.vertical: Controls.ScrollBar {}
+      }
+    }
+  }
+
   KeyboardPanel {
     id: popup
     anchorItem: root.anchorItem
     owner: root.barIdentity
     bar: root.bar
-    open: root.opened
+    open: root.opened && !root.detached
     centerOnBar: false
     contentWidth: popup.fittedContentWidth(Style.space(root.editorOpen ? 760 : 600))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
     Item {
+      id: popupContent
       anchors.fill: parent
       implicitHeight: column.implicitHeight
       focus: true
       Keys.onEscapePressed: root.close()
       Column {
         id: column
+        parent: root.detached ? windowScroll.contentItem : popupContent
         width: parent.width
         spacing: Style.space(10)
         Text { text: "Rustlings · official learning path"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.title }
@@ -317,7 +373,7 @@ Panel {
           id: pathList
           visible: !root.editorOpen
           width: parent.width
-          height: Style.space(180)
+          height: Style.space(root.detached ? 360 : 180)
           clip: true
           Column {
             width: parent.width
@@ -350,9 +406,16 @@ Panel {
         Controls.ScrollView {
           visible: root.editorOpen && root.exercise && root.exercise.instructions !== ""
           width: parent.width
-          height: Style.space(75)
+          height: Style.space(root.detached ? 180 : 75)
           clip: true
           Controls.TextArea { text: root.exercise ? RustSyntax.toProseHtml(root.exercise.instructions, root.syntaxColors) : ""; readOnly: true; textFormat: TextEdit.RichText; wrapMode: TextEdit.Wrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
+        }
+        Column {
+          visible: root.detached && root.editorOpen && root.taskNotes !== ""
+          width: parent.width
+          spacing: Style.space(4)
+          Text { text: "Task notes"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
+          Text { width: parent.width; text: root.taskNotes; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
         }
         Text { visible: root.hintShown && root.exercise; width: parent.width; textFormat: Text.RichText; text: root.exercise ? RustSyntax.toProseHtml(root.exercise.hint, root.syntaxColors) : ""; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Row {
@@ -364,6 +427,7 @@ Panel {
           Button { visible: root.editorOpen; text: "Run"; selected: true; enabled: !testProc.running; onClicked: root.runTests() }
           Button { visible: root.editorOpen && root.hiddenTests !== ""; text: root.testsShown ? "Back to code" : "View tests"; onClicked: { root.testsShown = !root.testsShown; if (!root.testsShown) editor.forceActiveFocus() } }
           Button { text: "Reset…"; enabled: !previewProc.running && !resetProc.running && !testProc.running; onClicked: root.previewReset() }
+          Button { text: root.detached ? "Use popup" : "Open window"; onClicked: root.detached ? root.returnToPopup() : root.openWindow() }
         }
         Button {
           text: root.solutionShown ? "Hide reference solution" : "Reveal reference solution…"
@@ -405,7 +469,7 @@ Panel {
         Controls.ScrollView {
           visible: root.solutionShown
           width: parent.width
-          height: Style.space(150)
+          height: Style.space(root.detached ? 260 : 150)
           clip: true
           Controls.TextArea { text: root.solutionText; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; color: Commons.Color.foreground; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
         }
@@ -417,7 +481,9 @@ Panel {
             id: codeScroll
             visible: !root.testsShown
             width: parent.width
-            height: Style.space(root.runOutput !== "" ? (root.outputExpanded ? 180 : 270) : 340)
+            height: root.detached
+              ? Math.max(Style.space(340), Math.round(detachedWindow.height * (root.runOutput !== "" ? 0.5 : 0.65)))
+              : Style.space(root.runOutput !== "" ? (root.outputExpanded ? 180 : 270) : 340)
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
             Controls.TextArea {
@@ -502,7 +568,7 @@ Panel {
         Controls.ScrollView {
           visible: root.runOutput !== ""
           width: parent.width
-          height: Style.space(root.outputExpanded ? 280 : 120)
+          height: Style.space(root.detached ? (root.outputExpanded ? 420 : 220) : (root.outputExpanded ? 280 : 120))
           clip: true
           Controls.TextArea { text: root.runOutput; readOnly: true; activeFocusOnPress: false; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Commons.Color.foreground; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
         }

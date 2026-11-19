@@ -43,3 +43,9 @@ for (const folder of fs.readdirSync(upstream)) {
 }
 assert.equal(checked, 52);
 console.log("Rustlings private tests: 52 exercises checked.");
+
+const primitiveTypes = fs.readFileSync(path.join(upstream, "04_primitive_types", "primitive_types1.rs"), "utf8");
+const taskNotes = source.taskNotes(primitiveTypes);
+assert.match(taskNotes, /Define a boolean variable with the name `is_evening`/);
+assert.match(taskNotes, /negation \(opposite\) of `is_morning`/);
+assert.equal(source.taskNotes("// No task here\nfn main() {}\n"), "");
