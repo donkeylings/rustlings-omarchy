@@ -2,22 +2,52 @@
 
 Rustling is a wrapper for the [official Rustlings](https://github.com/rust-lang/rustlings) course. The former custom daily puzzle and level roadmap has been retired.
 
-## Current release
+## Shipped foundation
 
 - [x] Bundle the complete upstream v6.5.0 exercise path, hints, and reference solutions with its MIT license.
 - [x] Use the Rustlings CLI for exercise checks and completion state.
 - [x] Edit official exercise files in the bar, keeping Rustlings test modules out of the editor view.
 - [x] Refresh exercise content from the official repository at most once daily, retaining learner edits and offline access.
 - [x] Keep the former daily projects untouched during migration.
-
-## Next work
-
-- [ ] Show an explicit update conflict list and let learners compare their edited exercise with the newer upstream version.
-- [ ] Add a reset action for individual exercises, matching `rustlings reset`, with a preview of the file to be replaced.
-- [ ] Improve the mini editor's multiline indentation and show compiler diagnostics at the relevant line for Rustlings files.
-- [ ] Add a compatibility check for newer Rustlings CLI versions and upstream metadata changes; surface failures in the popup.
 - [x] Validate upstream snapshots and open a review PR through the Rustling Codex schedule when course files change.
-- [ ] Move upstream monitoring to a GitHub-hosted workflow if the local Codex schedule becomes unreliable or maintainers want checks while this machine is offline.
-- [ ] Add a fresh install smoke test covering the complete Rustlings path on a supported Omarchy release.
 
-New roadmap items should improve the Rustlings wrapper or its compatibility with upstream. Exercise authorship, course order, hints, and solutions belong to the upstream Rustlings project.
+## Marketplace release path
+
+Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html) and [publishing guide](https://plugins.omarchy.org/publish.html) when completing these gates. The marketplace validates listings, so the repository maintainers must review the plugin's code, downloaded assets, commands, and dependencies before submission.
+
+### 1. Prepare a public, licensed repository
+
+- [ ] Choose a license for Rustling's own QML, Python, and scripts; add a root `LICENSE` and the corresponding `license` manifest field. Keep the bundled Rustlings MIT notice in `upstream/LICENSE` and verify attribution for bundled files.
+- [ ] Review the Git history and current tree for private keys, tokens, personal paths, and assets that cannot be redistributed. Make `donkeylings/rustlings-omarchy` public after that review. **Current status: private.**
+- [ ] Finalize the permanent plugin ID, marketplace author, description, category, and release version in the root `manifest.json`. The existing `community.rustling` bar-widget manifest validates, but its publication metadata still needs review.
+
+### 2. Validate on a clean Omarchy install
+
+- [x] Keep a root manifest with `kinds: ["bar-widget"]` and `entryPoints.barWidget: "BarWidget.qml"`; `Panel.qml` is loaded by that widget. `omarchy plugin validate .` passes on the current checkout.
+- [ ] Run `qmllint -I "$OMARCHY_PATH/shell" BarWidget.qml Panel.qml` with the supported Omarchy/Qt tools, and resolve release-relevant errors.
+- [ ] Add and run a fresh-install smoke test on a supported Omarchy release: install from the public Git URL, enable the bar icon, open a Rustlings exercise, edit and run it, update the plugin, and confirm learner files and progress survive.
+- [ ] Exercise the shell lifecycle from the development guide: click and Escape, `omarchy-shell shell summon` and `hide`, disable and re-enable, restart, and remove. Verify the bar remains healthy and removal leaves a clear path to reinstall.
+- [ ] Review the plugin's user-permission commands and fixed HTTPS update source. Check timeouts, validation of upstream content, failed-network behavior, and preservation of learner edits. The plugin runs inside Omarchy's unsandboxed shell.
+
+### 3. Package the release
+
+- [ ] Complete the README for public users: prerequisites (Rust/Cargo, Rustlings CLI, Python, Git), install, solve flow, updates, configuration, removal, data location, and upstream attribution. Confirm the examples work on a fresh user account.
+- [ ] Review the release diff, bump the manifest version, record release notes, and tag the tested commit. A tag is a project release practice; the marketplace guide submits the repository's current commit.
+- [ ] Optionally add a `preview.png` showing the bar widget and editor. The marketplace accepts a listing without a preview.
+
+### 4. Submit and verify the listing
+
+- [ ] Use the [marketplace submission issue form](https://github.com/omacom/omarchy-plugin-marketplace/issues/new?template=submit-plugin.yml) with the public repository URL, category, and tags. The marketplace's automated validation checks the current commit before maintainer approval.
+- [ ] Respond to validation or maintainer feedback, then verify the approved listing and a fresh installation from its published link.
+
+Release is ready to submit only when every required item in gates 1–3 is complete. Keep optional preview work separate from that decision.
+
+## Product work
+
+These improvements can continue alongside release preparation; they are not prerequisites for the first marketplace listing unless testing reveals a release-blocking defect.
+
+- [ ] Show update conflicts and let learners compare an edited exercise with its newer upstream version.
+- [ ] Add a reset action for individual exercises, matching `rustlings reset`, with a preview of the file to be replaced.
+- [ ] Improve multiline indentation and show compiler diagnostics at the relevant line.
+- [ ] Check compatibility with newer Rustlings CLI versions and upstream metadata; surface failures in the popup.
+- [ ] Move upstream monitoring to a GitHub-hosted workflow if local Codex scheduling becomes unreliable or maintainers want checks while this machine is offline.
