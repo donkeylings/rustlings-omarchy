@@ -60,9 +60,9 @@ def completion_items(result):
 
 
 class Bridge:
-    def __init__(self, project):
+    def __init__(self, project, source_file=None):
         self.project = project
-        self.uri = (project / "src/lib.rs").as_uri()
+        self.uri = (source_file or project / "src/lib.rs").as_uri()
         self.ready = threading.Event()
         self.write_lock = threading.Lock()
         self.request_id = 10
@@ -193,19 +193,26 @@ class Bridge:
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         return 2
     project = Path(sys.argv[1]).resolve()
+    source_file = None
+    if len(sys.argv) == 3:
+        source_file = (project / sys.argv[2]).resolve()
+        rustlings_root = Path.home() / ".local/share/rustling/rustlings"
+        exercises_root = (project / "exercises").resolve()
+        if project != rustlings_root.resolve() or exercises_root not in source_file.parents or not source_file.is_file():
+            return 2
     allowed = Path.home() / "Documents/Daily Rust"
     daily = project.parent == allowed and PROJECT_NAME.fullmatch(project.name)
     learning = (project.parent == allowed / "puzzles"
                 and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", project.name))
-    if not (daily or learning):
+    if not (daily or learning or source_file is not None):
         return 2
     if not (project / "Cargo.toml").is_file():
         return 2
     try:
-        bridge = Bridge(project)
+        bridge = Bridge(project, source_file)
     except FileNotFoundError:
         emit({"event": "error", "code": "analyzer_missing"})
         return 3

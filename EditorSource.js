@@ -14,3 +14,13 @@ function split(text) {
 function join(source, hiddenTests) {
   return source + hiddenTests
 }
+
+// Rustlings keeps its checks inside a trailing cfg(test) module. Keep that
+// module on disk for the official runner while presenting only the task code.
+function splitRustlings(text, hasTests) {
+  if (!hasTests) return {source: text, hiddenTests: ""}
+  var marker = /\n#\[cfg\(test\)\]\s*\nmod tests?\s*\{/
+  var found = marker.exec(text)
+  if (!found) return {source: text, hiddenTests: ""}
+  return {source: text.slice(0, found.index), hiddenTests: text.slice(found.index)}
+}

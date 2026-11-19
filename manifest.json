@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "id": "community.rustling",
   "name": "Rustling",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "author": "Rustling contributors",
-  "description": "Offline Rust puzzles with daily and learning path modes",
+  "description": "Play the official Rustlings learning path in the Omarchy bar",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Rustling",
-    "description": "Daily Rust challenges and a progressing learning path",
+    "description": "Official Rustlings exercises, hints, checks and solutions",
     "category": "Development",
     "allowMultiple": false
   }
