@@ -189,9 +189,57 @@ def refresh(force=False):
 
 def selected(name):
     entries = metadata(WORK)
-    if name not in {entry["name"] for entry in entries}:
-        raise ValueError("Unknown exercise")
-    return entries
+    for entry in entries:
+        if entry["name"] == name:
+            return entry
+    raise ValueError("Unknown exercise")
+
+
+def reset_source(entry):
+    revision = read_json(BASE, {}).get("revision")
+    bundled_revision = (BUILTIN / "REVISION").read_text().strip()
+    if revision == bundled_revision:
+        source = BUILTIN
+    elif CACHE.is_dir() and (CACHE / ".git").is_dir():
+        head = subprocess.check_output(["git", "-C", str(CACHE), "rev-parse", "HEAD"], text=True).strip()
+        if head != revision:
+            raise ValueError("The saved upstream snapshot is unavailable; refresh Rustlings first")
+        source = CACHE
+    else:
+        raise ValueError("The saved upstream snapshot is unavailable; refresh Rustlings first")
+    rel = Path("exercises") / entry.get("dir", "") / f"{entry['name']}.rs"
+    original = source / rel
+    current = WORK / rel
+    if not original.is_file() or not current.is_file():
+        raise ValueError(f"Exercise file is missing: {rel}")
+    return rel, current, original
+
+
+def reset_preview(name):
+    rel, current, original = reset_source(selected(name))
+    return {"path": rel.as_posix(), "current": current.read_text(),
+            "original": original.read_text(), "current_hash": digest(current),
+            "original_hash": digest(original)}
+
+
+def reset(name, current_hash, original_hash):
+    rel, current, original = reset_source(selected(name))
+    if digest(current) != current_hash or digest(original) != original_hash:
+        raise ValueError("Exercise changed since the preview; preview it again")
+    state_file = WORK / ".rustlings-state.txt"
+    lines = state_file.read_text().splitlines()
+    if len(lines) < 3 or lines[0] != "DON'T EDIT THIS FILE!":
+        raise ValueError("Rustlings progress state is invalid")
+    backup_dir = DATA / "reset-backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("wb", dir=backup_dir, prefix=f"{name}-", suffix=".rs", delete=False) as backup:
+        backup.write(current.read_bytes())
+        backup_path = Path(backup.name)
+    atomic_text(current, original.read_text())
+    completed = [item for item in lines[3:] if item and item != name]
+    atomic_text(state_file, "\n".join(lines[:3] + [""] + completed) + "\n")
+    publish_status()
+    print(f"Reset {rel}; previous work saved to {backup_path}")
 
 
 def run(name):
@@ -219,6 +267,12 @@ def main():
         sub.add_parser(command)
     run_parser = sub.add_parser("run")
     run_parser.add_argument("name")
+    preview_parser = sub.add_parser("reset-preview")
+    preview_parser.add_argument("name")
+    reset_parser = sub.add_parser("reset")
+    reset_parser.add_argument("name")
+    reset_parser.add_argument("current_hash")
+    reset_parser.add_argument("original_hash")
     args = parser.parse_args()
     if args.command == "ensure":
         ensure()
@@ -228,9 +282,15 @@ def main():
     elif args.command == "status":
         ensure()
         print(json.dumps(publish_status()))
-    else:
+    elif args.command == "run":
         ensure()
         return run(args.name)
+    elif args.command == "reset-preview":
+        ensure()
+        print(json.dumps(reset_preview(args.name)))
+    else:
+        ensure()
+        reset(args.name, args.current_hash, args.original_hash)
     return 0
 
 
