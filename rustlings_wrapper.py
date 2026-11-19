@@ -244,12 +244,17 @@ def reset(name, current_hash, original_hash):
 
 def run(name):
     selected(name)
-    if shutil.which("rustlings") is None:
-        print("Rustlings CLI is missing. Install it with `cargo install rustlings --locked`.")
-        return 3
     env = dict(os.environ, NO_COLOR="1", CARGO_TERM_COLOR="never")
+    # Desktop processes may not inherit the shell's Cargo PATH setup.
+    cargo_bin = Path(env.get("CARGO_HOME") or Path.home() / ".cargo") / "bin"
+    env["PATH"] = os.pathsep.join((env.get("PATH", os.defpath), str(cargo_bin)))
+    rustlings = shutil.which("rustlings", path=env["PATH"])
+    if rustlings is None:
+        print("Rustlings CLI was not found in PATH or Cargo's bin directory. "
+              "Install it with `cargo install rustlings --locked`.")
+        return 3
     try:
-        result = subprocess.run(["rustlings", "run", name], cwd=WORK, env=env,
+        result = subprocess.run([rustlings, "run", name], cwd=WORK, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors="replace", timeout=120)
     except subprocess.TimeoutExpired:

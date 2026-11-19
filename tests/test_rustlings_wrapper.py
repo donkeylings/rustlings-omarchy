@@ -1,8 +1,10 @@
 import json
+import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import rustlings_wrapper as wrapper
 
@@ -22,6 +24,30 @@ class RustlingsWrapperTests(unittest.TestCase):
 
     def restore(self):
         wrapper.DATA, wrapper.WORK, wrapper.CACHE, wrapper.BASE, wrapper.STATUS, wrapper.LAST_CHECK = self.original
+
+    def test_run_finds_cargo_install_without_shell_path(self):
+        wrapper.ensure()
+        home = Path(self.temp.name) / "home"
+        for custom_home in (False, True):
+            with self.subTest(custom_cargo_home=custom_home):
+                cargo_home = home / ("custom-cargo" if custom_home else ".cargo")
+                cargo_bin = cargo_home / "bin"
+                cargo_bin.mkdir(parents=True)
+                cli = cargo_bin / "rustlings"
+                cli.write_text("#!/bin/sh\nexit 0\n")
+                cli.chmod(0o755)
+                environment = {"HOME": str(home), "PATH": "/usr/bin:/bin"}
+                if custom_home:
+                    environment["CARGO_HOME"] = str(cargo_home)
+                with patch.dict(os.environ, environment, clear=True), \
+                     patch.object(wrapper.subprocess, "run") as run:
+                    run.return_value.stdout = "check passed"
+                    run.return_value.returncode = 0
+                    self.assertEqual(wrapper.run("intro1"), 0)
+                    self.assertEqual(run.call_args.args[0], [str(cli), "run", "intro1"])
+                    child_env = run.call_args.kwargs["env"]
+                    self.assertEqual(child_env["PATH"], f"/usr/bin:/bin:{cargo_bin}")
+                    self.assertEqual(child_env["NO_COLOR"], "1")
 
     def test_complete_catalog_and_private_tests(self):
         wrapper.ensure()
