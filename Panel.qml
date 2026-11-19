@@ -30,6 +30,7 @@ Panel {
   property string highlightedHtml: ""
   property string lineNumberText: ""
   property string runOutput: ""
+  property bool outputExpanded: false
   property string runStatus: ""
   property bool saveConfirmed: false
   property string saveError: ""
@@ -165,7 +166,7 @@ Panel {
   function selectExercise(id) {
     if (testProc.running || resetProc.running || previewProc.running || ensureProc.running || updateProc.running || openingEditor || resetConfirmShown) return false
     if (editorOpen && !leaveEditor()) return false
-    runOutput = ""; runStatus = ""
+    runOutput = ""; runStatus = ""; outputExpanded = false
     return true
   }
   function nextChallenge() {
@@ -409,7 +410,7 @@ Panel {
           Controls.ScrollView {
             id: codeScroll
             width: parent.width
-            height: Style.space(root.runOutput !== "" ? 270 : 340)
+            height: Style.space(root.runOutput !== "" ? (root.outputExpanded ? 180 : 270) : 340)
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
             Controls.TextArea {
@@ -468,10 +469,16 @@ Panel {
             }
           }
         }
+        Button {
+          visible: root.runOutput !== ""
+          text: root.outputExpanded ? "▲ Collapse compiler output" : "▼ Expand compiler output"
+          foreground: Commons.Color.muted
+          onClicked: root.outputExpanded = !root.outputExpanded
+        }
         Controls.ScrollView {
           visible: root.runOutput !== ""
           width: parent.width
-          height: Style.space(120)
+          height: Style.space(root.outputExpanded ? 280 : 120)
           clip: true
           Controls.TextArea { text: root.runOutput; readOnly: true; activeFocusOnPress: false; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap; color: Commons.Color.foreground; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
         }
