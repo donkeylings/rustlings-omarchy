@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "community.rustling",
   "name": "Rustling",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "author": "Rustling contributors",
   "description": "Play the official Rustlings learning path in the Omarchy bar",
   "kinds": ["bar-widget"],
