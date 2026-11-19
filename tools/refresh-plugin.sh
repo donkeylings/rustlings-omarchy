@@ -2,7 +2,7 @@
 set -euo pipefail
 
 plugin_id=community.rustling
-repository=git@github.com:donkeylings/rustling.git
+repository=git@github.com:donkeylings/rustlings-omarchy.git
 installed="$HOME/.config/omarchy/plugins/$plugin_id"
 
 if [[ -d "$installed/.git" && -n $(git -C "$installed" status --porcelain) ]]; then

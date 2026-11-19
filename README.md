@@ -11,7 +11,7 @@ Install Rust and the official Rustlings CLI first:
 ```sh
 omarchy pkg add rust
 cargo install rustlings --locked
-omarchy plugin add git@github.com:donkeylings/rustling.git --enable
+omarchy plugin add git@github.com:donkeylings/rustlings-omarchy.git --enable
 omarchy restart shell
 ```
 
