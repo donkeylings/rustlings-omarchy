@@ -406,9 +406,19 @@ Panel {
         Controls.ScrollView {
           visible: root.editorOpen && root.exercise && root.exercise.instructions !== ""
           width: parent.width
-          height: Style.space(root.detached ? 180 : 75)
+          height: Math.min(Style.space(root.detached ? 180 : 75),
+                           Math.max(Style.space(28), instructionsText.contentHeight + instructionsText.topPadding + instructionsText.bottomPadding))
           clip: true
-          Controls.TextArea { text: root.exercise ? RustSyntax.toProseHtml(root.exercise.instructions, root.syntaxColors) : ""; readOnly: true; textFormat: TextEdit.RichText; wrapMode: TextEdit.Wrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
+          Controls.TextArea {
+            id: instructionsText
+            text: root.exercise ? RustSyntax.toProseHtml(root.exercise.instructions, root.syntaxColors) : ""
+            readOnly: true
+            textFormat: TextEdit.RichText
+            wrapMode: TextEdit.Wrap
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
         }
         Column {
           visible: root.detached && root.editorOpen && root.taskNotes !== ""
