@@ -9,7 +9,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "tools/github_app.py"
 SPEC = importlib.util.spec_from_file_location("github_app", SOURCE)
 app = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(app)
-SETTINGS = (5761580, "donkeylings", "rustling", Path("/unused/key.pem"))
+SETTINGS = (5761580, "donkeylings", "rustlings-omarchy", Path("/unused/key.pem"))
 LOGIN = "rustling-codex[bot]"
 EMAIL = "356728296+rustling-codex[bot]@users.noreply.github.com"
 
@@ -41,7 +41,7 @@ class GitHubAppTests(unittest.TestCase):
             run.return_value.returncode = 0
             self.assertEqual(app.main(["push"]), 0)
         args, kwargs = run.call_args
-        self.assertEqual(args[0], ["git", "push", "https://github.com/donkeylings/rustling.git",
+        self.assertEqual(args[0], ["git", "push", "https://github.com/donkeylings/rustlings-omarchy.git",
                                    "HEAD:refs/heads/chore/app"])
         self.assertNotIn("private-token", repr(args))
         self.assertIn("GIT_CONFIG_VALUE_0", kwargs["env"])
