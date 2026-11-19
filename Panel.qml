@@ -18,6 +18,7 @@ Panel {
   property var catalog: ({exercises: [], completed: [], conflicts: []})
   property bool editorOpen: false
   property bool openingEditor: false
+  property bool skipInitialCheck: false
   property bool hintShown: false
   property bool solutionShown: false
   property bool solutionConfirmShown: false
@@ -97,14 +98,16 @@ Panel {
       editor.cursorPosition = 0
       root.editorOpen = true
       root.openingEditor = false
+      var checkAfterLoad = !root.skipInitialCheck
+      root.skipInitialCheck = false
       var loadedId = root.exercise.id
       Qt.callLater(function() {
         if (!root.editorOpen || !root.exercise || root.exercise.id !== loadedId) return
         editor.forceActiveFocus()
-        root.runTests()
+        if (checkAfterLoad) root.runTests()
       })
     }
-    onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.runStatus = "Could not open the exercise file." }
+    onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.skipInitialCheck = false; root.runStatus = "Could not open the exercise file." }
   }
   FileView {
     id: solutionFile
@@ -274,6 +277,7 @@ Panel {
       root.runOutput = ""
       root.runStatus = "Exercise reset. Previous work was backed up."
       statusFile.reload()
+      root.skipInitialCheck = true
       root.openingEditor = true
       sourceFile.reload()
     }
