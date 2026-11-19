@@ -94,7 +94,12 @@ Panel {
       editor.cursorPosition = 0
       root.editorOpen = true
       root.openingEditor = false
-      Qt.callLater(function() { editor.forceActiveFocus() })
+      var loadedId = root.exercise.id
+      Qt.callLater(function() {
+        if (!root.editorOpen || !root.exercise || root.exercise.id !== loadedId) return
+        editor.forceActiveFocus()
+        root.runTests()
+      })
     }
     onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.runStatus = "Could not open the exercise file." }
   }
@@ -291,9 +296,9 @@ Panel {
           onClicked: root.nextChallenge()
         }
         Controls.ScrollView {
-          visible: root.exercise && root.exercise.instructions !== ""
+          visible: root.editorOpen && root.exercise && root.exercise.instructions !== ""
           width: parent.width
-          height: Style.space(root.editorOpen ? 75 : 130)
+          height: Style.space(75)
           clip: true
           Controls.TextArea { text: root.exercise ? RustSyntax.toProseHtml(root.exercise.instructions, root.syntaxColors) : ""; readOnly: true; textFormat: TextEdit.RichText; wrapMode: TextEdit.Wrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
         }
