@@ -1,0 +1,3 @@
+[tasks.refresh]
+description = "Reinstall Rustling from Git and restart the Omarchy shell"
+run = "bash tools/refresh-plugin.sh"

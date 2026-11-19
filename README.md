@@ -19,7 +19,7 @@ Click the Rust logo on the bar. Rustling creates `~/.local/share/rustling/rustli
 
 Select any exercise, use **Solve here**, and press **Run** or **Ctrl+Enter**. **Tab** inserts four spaces and **Shift+Tab** removes up to four leading spaces. **Show solution** reveals the upstream reference answer. For Rustlings exercises with a trailing `#[cfg(test)] mod tests`, the mini editor hides the test module while preserving it on disk for Rustlings. **Open in VS Code** opens the same workspace.
 
-Update the plugin UI itself after a merged release with `omarchy plugin update community.rustling` and `omarchy restart shell`. Upstream exercise content updates independently while the popup is open. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
+After a merged release, run `mise run refresh` from this repository. The task checks the Git source, removes the installed plugin, reinstalls it from the repository's default branch, enables it, and restarts Omarchy shell. It refuses to discard local changes in the installed plugin checkout. Your exercise workspace in `~/.local/share/rustling/rustlings/` stays separate. The task installs published Git commits; local unpushed edits need a separate development workflow. Upstream exercise content updates independently while the popup is open. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
 
 ## Existing Rustling users
 
