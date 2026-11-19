@@ -17,7 +17,7 @@ Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html)
 
 ### 1. Prepare a public, licensed repository
 
-- [ ] Choose a license for Rustling's own QML, Python, and scripts; add a root `LICENSE` and the corresponding `license` manifest field. Keep the bundled Rustlings MIT notice in `upstream/LICENSE` and verify attribution for bundled files.
+- [x] License Rustling's own QML, Python, JavaScript, and scripts under MIT with a root `LICENSE` and manifest field. Keep the bundled Rustlings MIT notice in `upstream/LICENSE` and its attribution separate.
 - [ ] Review the Git history and current tree for private keys, tokens, personal paths, and assets that cannot be redistributed. Make `donkeylings/rustlings-omarchy` public after that review. **Current status: private.**
 - [ ] Finalize the permanent plugin ID, marketplace author, description, category, and release version in the root `manifest.json`. The existing `community.rustling` bar-widget manifest validates, but its publication metadata still needs review.
 
