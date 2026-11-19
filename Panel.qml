@@ -30,6 +30,8 @@ Panel {
   property bool saveConfirmed: false
   property string saveError: ""
   property bool pendingRefresh: false
+  property bool pathScrollPending: false
+  property string pendingEditorId: ""
   readonly property bool lightCodeTheme: Commons.Color.background.hslLightness > 0.5
   readonly property var syntaxColors: ({
     keyword: lightCodeTheme ? "#5b21b6" : "#c4b5fd",
@@ -67,7 +69,10 @@ Panel {
     watchChanges: true
     printErrors: false
     onLoaded: {
-      try { root.catalog = JSON.parse(text()) }
+      try {
+        root.catalog = JSON.parse(text())
+        if (root.pathScrollPending) Qt.callLater(root.scrollToCurrentExercise)
+      }
       catch (e) { root.runStatus = "Could not read the Rustlings catalog." }
     }
   }
@@ -104,7 +109,12 @@ Panel {
 
   Component.onCompleted: { ensureProc.command = ["python3", wrapperPath, "ensure"]; ensureProc.running = true }
   onSyntaxColorsChanged: codeHighlightTimer.restart()
-  onExerciseChanged: { hintShown = false; solutionShown = false; solutionText = "" }
+  onExerciseChanged: {
+    hintShown = false; solutionShown = false; solutionText = ""
+    if (pendingEditorId !== "") Qt.callLater(root.openPendingEditor)
+  }
+  onOpenedChanged: if (opened) schedulePathScroll()
+  onEditorOpenChanged: if (!editorOpen && opened) schedulePathScroll()
 
   IpcHandler {
     target: "community.rustling.editor"
@@ -114,8 +124,23 @@ Panel {
   }
   function open() {
     controller.show()
+    schedulePathScroll()
     pendingRefresh = true
     refreshIfReady()
+  }
+  function schedulePathScroll() {
+    pathScrollPending = true
+    Qt.callLater(root.scrollToCurrentExercise)
+  }
+  function scrollToCurrentExercise() {
+    if (!pathScrollPending || !exercise || !pathList.visible || !pathList.contentItem) return
+    var index = exercises.findIndex(function(item) { return item.id === exercise.id })
+    var row = pathRepeater.itemAt(index)
+    if (!row) return
+    var flickable = pathList.contentItem
+    var maxY = Math.max(0, flickable.contentHeight - pathList.height)
+    flickable.contentY = Math.max(0, Math.min(maxY, row.y + row.height / 2 - pathList.height / 2))
+    pathScrollPending = false
   }
   function refreshIfReady() {
     if (!pendingRefresh || ensureProc.running || updateProc.running || editorOpen || openingEditor) return
@@ -132,7 +157,17 @@ Panel {
     runOutput = ""; runStatus = ""
     return true
   }
-  function nextChallenge() { if (nextExercise && hostWidget) hostWidget.selectExercise(nextExercise.id) }
+  function nextChallenge() {
+    if (!nextExercise || !hostWidget) return
+    pendingEditorId = nextExercise.id
+    if (!hostWidget.selectExercise(pendingEditorId)) { pendingEditorId = ""; return }
+    Qt.callLater(root.openPendingEditor)
+  }
+  function openPendingEditor() {
+    if (!exercise || exercise.id !== pendingEditorId) return
+    pendingEditorId = ""
+    openEditor()
+  }
   function openEditor() {
     if (!exercise || openingEditor || editorOpen || updateProc.running || ensureProc.running) return
     openingEditor = true
@@ -222,6 +257,7 @@ Panel {
         Text { text: "Rustlings · official learning path"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.title }
         Text { text: root.completed.length + " / " + root.exercises.length + " completed · upstream " + (root.catalog.revision || "bundled").slice(0, 8); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Controls.ScrollView {
+          id: pathList
           visible: !root.editorOpen
           width: parent.width
           height: Style.space(180)
@@ -230,7 +266,9 @@ Panel {
             width: parent.width
             spacing: Style.space(2)
             Repeater {
+              id: pathRepeater
               model: root.exercises
+              onCountChanged: if (root.pathScrollPending) Qt.callLater(root.scrollToCurrentExercise)
               Button {
                 required property var modelData
                 width: parent.width
@@ -243,8 +281,15 @@ Panel {
           }
         }
         Text { visible: root.exercise !== null; text: root.exercise ? root.exercise.id + " · " + root.exercise.topic : "Preparing Rustlings…"; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.title }
-        Text { visible: root.exerciseComplete; text: "✓ Completed"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
-        Button { visible: root.nextExercise !== null && root.exerciseComplete; text: "Next: " + (root.nextExercise ? root.nextExercise.id : ""); selected: true; onClicked: root.nextChallenge() }
+        Text { visible: root.exerciseComplete; text: "✓ Completed"; color: root.lightCodeTheme ? "#166534" : "#86efac"; font.family: Style.font.family; font.pixelSize: Style.font.body }
+        Button {
+          visible: root.nextExercise !== null && root.exerciseComplete
+          text: "Next exercise: " + (root.nextExercise ? root.nextExercise.id : "") + " →"
+          selected: true
+          foreground: root.lightCodeTheme ? "#166534" : "#86efac"
+          accent: "#22c55e"
+          onClicked: root.nextChallenge()
+        }
         Controls.ScrollView {
           visible: root.exercise && root.exercise.instructions !== ""
           width: parent.width
