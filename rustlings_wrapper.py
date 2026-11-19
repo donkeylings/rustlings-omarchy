@@ -253,6 +253,19 @@ def run(name):
         print("Rustlings CLI was not found in PATH or Cargo's bin directory. "
               "Install it with `cargo install rustlings --locked`.")
         return 3
+    # Rustlings runs Clippy on every check; rustup toolchains may lack it.
+    cargo = shutil.which("cargo", path=env["PATH"])
+    try:
+        clippy = cargo and subprocess.run([cargo, "clippy", "--version"], cwd=WORK, env=env,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                          timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        clippy = None
+    if not clippy or clippy.returncode != 0:
+        print("Cargo's Clippy was not found; Rustlings needs it to check exercises. "
+              "With rustup, install it with `rustup component add clippy`; "
+              "otherwise install Rust with `omarchy pkg add rust`.")
+        return 3
     try:
         result = subprocess.run([rustlings, "run", name], cwd=WORK, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

@@ -34,8 +34,10 @@ class RustlingsWrapperTests(unittest.TestCase):
                 cargo_bin = cargo_home / "bin"
                 cargo_bin.mkdir(parents=True)
                 cli = cargo_bin / "rustlings"
-                cli.write_text("#!/bin/sh\nexit 0\n")
-                cli.chmod(0o755)
+                cargo = cargo_bin / "cargo"
+                for tool in (cli, cargo):
+                    tool.write_text("#!/bin/sh\nexit 0\n")
+                    tool.chmod(0o755)
                 environment = {"HOME": str(home), "PATH": "/usr/bin:/bin"}
                 if custom_home:
                     environment["CARGO_HOME"] = str(cargo_home)
@@ -44,10 +46,33 @@ class RustlingsWrapperTests(unittest.TestCase):
                     run.return_value.stdout = "check passed"
                     run.return_value.returncode = 0
                     self.assertEqual(wrapper.run("intro1"), 0)
+                    self.assertEqual(run.call_args_list[0].args[0], [str(cargo), "clippy", "--version"])
                     self.assertEqual(run.call_args.args[0], [str(cli), "run", "intro1"])
                     child_env = run.call_args.kwargs["env"]
                     self.assertEqual(child_env["PATH"], f"/usr/bin:/bin:{cargo_bin}")
                     self.assertEqual(child_env["NO_COLOR"], "1")
+
+    def test_run_reports_missing_clippy_before_rustlings(self):
+        wrapper.ensure()
+        cargo_bin = Path(self.temp.name) / "home/.cargo/bin"
+        cargo_bin.mkdir(parents=True)
+        tools = {}
+        for name, script in (("rustlings", "exit 0"), ("cargo", "exit 1")):
+            tools[name] = cargo_bin / name
+            tools[name].write_text(f"#!/bin/sh\n{script}\n")
+            tools[name].chmod(0o755)
+        environment = {"HOME": str(cargo_bin.parent.parent), "PATH": "/nonexistent"}
+        for cargo_present in (True, False):
+            with self.subTest(cargo_present=cargo_present):
+                if not cargo_present:
+                    tools["cargo"].unlink()
+                with patch.dict(os.environ, environment, clear=True), \
+                     patch("builtins.print") as output, \
+                     patch.object(wrapper.subprocess, "run", wraps=wrapper.subprocess.run) as run:
+                    self.assertEqual(wrapper.run("intro1"), 3)
+                    self.assertIn("rustup component add clippy", output.call_args.args[0])
+                    self.assertNotIn([str(tools["rustlings"]), "run", "intro1"],
+                                     [call.args[0] for call in run.call_args_list])
 
     def test_complete_catalog_and_private_tests(self):
         wrapper.ensure()
