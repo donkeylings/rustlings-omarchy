@@ -30,11 +30,6 @@ Panel {
   property bool saveConfirmed: false
   property string saveError: ""
   property bool pendingRefresh: false
-  property bool lspReady: false
-  property string lspStatus: ""
-  property var completions: []
-  property int completionSeq: 0
-  property int selectedCompletion: 0
   readonly property bool lightCodeTheme: Commons.Color.background.hslLightness > 0.5
   readonly property var syntaxColors: ({
     keyword: lightCodeTheme ? "#5b21b6" : "#c4b5fd",
@@ -47,7 +42,6 @@ Panel {
   readonly property string dataPath: Quickshell.env("HOME") + "/.local/share/rustling"
   readonly property string workPath: dataPath + "/rustlings"
   readonly property string wrapperPath: Qt.resolvedUrl("rustlings_wrapper.py").toString().replace(/^file:\/\//, "")
-  readonly property string bridgePath: Qt.resolvedUrl("lsp_bridge.py").toString().replace(/^file:\/\//, "")
   readonly property var exercises: catalog.exercises || []
   readonly property var completed: catalog.completed || []
   readonly property string selectedId: hostWidget ? hostWidget.exerciseId : ""
@@ -95,7 +89,6 @@ Panel {
       editor.cursorPosition = 0
       root.editorOpen = true
       root.openingEditor = false
-      root.startLsp()
       Qt.callLater(function() { editor.forceActiveFocus() })
     }
     onLoadFailed: if (root.openingEditor) { root.openingEditor = false; root.runStatus = "Could not open the exercise file." }
@@ -148,7 +141,6 @@ Panel {
   function leaveEditor() {
     if (!editorOpen) return true
     if (!saveEditor()) return false
-    stopLsp()
     editorOpen = false
     return true
   }
@@ -181,46 +173,6 @@ Panel {
     launchProc.command = ["code", "--new-window", workPath, workPath + "/" + exercise.path]
     launchProc.running = true
   }
-  function startLsp() {
-    if (!exercise || bridgeProc.running) return
-    lspReady = false; lspStatus = "Analyzing…"
-    bridgeProc.command = ["python3", bridgePath, workPath, exercise.path]
-    bridgeProc.running = true
-  }
-  function stopLsp() {
-    completionTimer.stop(); completions = []; lspReady = false
-    if (bridgeProc.running) bridgeProc.write('{"cmd":"shutdown"}\n')
-  }
-  function handleLspLine(line) {
-    var message
-    try { message = JSON.parse(line) } catch (e) { return }
-    if (message.event === "ready") {
-      lspReady = true; lspStatus = ""
-      bridgeProc.write(JSON.stringify({cmd: "open", text: editor.text}) + "\n")
-    } else if (message.event === "completions" && message.seq === completionSeq) {
-      completions = Array.isArray(message.items) ? message.items.slice(0, 6) : []
-      selectedCompletion = 0
-    } else if (message.event === "error" || message.event === "stopped") {
-      lspReady = false; lspStatus = "Rust suggestions unavailable"
-    }
-  }
-  function requestCompletion() {
-    if (!lspReady || !bridgeProc.running) return
-    var before = editor.text.slice(0, editor.cursorPosition).split("\n")
-    completionSeq++
-    bridgeProc.write(JSON.stringify({cmd: "update", text: editor.text,
-      line: before.length - 1, character: before[before.length - 1].length, seq: completionSeq}) + "\n")
-  }
-  function applyCompletion(item) {
-    if (!item || typeof item.insert !== "string") return
-    var pos = editor.cursorPosition
-    var match = editor.text.slice(0, pos).match(/[A-Za-z_][A-Za-z0-9_]*$/)
-    var start = pos - (match ? match[0].length : 0)
-    editor.text = editor.text.slice(0, start) + item.insert + editor.text.slice(pos)
-    editor.cursorPosition = start + item.insert.length
-    completions = []
-    editor.forceActiveFocus()
-  }
   function changeIndent(dedent) {
     var pos = editor.cursorPosition
     if (!dedent) { editor.insert(pos, "    "); editor.cursorPosition = pos + 4; return }
@@ -244,14 +196,7 @@ Panel {
     }
   }
   Process { id: launchProc; onExited: function(code) { if (code !== 0) root.runStatus = "Could not open VS Code." } }
-  Process {
-    id: bridgeProc
-    stdinEnabled: true
-    stdout: SplitParser { onRead: function(line) { root.handleLspLine(line) } }
-    onExited: { root.lspReady = false; if (root.editorOpen) root.lspStatus = "Rust suggestions unavailable" }
-  }
   Timer { id: codeHighlightTimer; interval: 80; onTriggered: { root.highlightedHtml = RustSyntax.toHtml(editor.text, root.syntaxColors); root.lineNumberText = RustSyntax.lineNumbers(editor.text) } }
-  Timer { id: completionTimer; interval: 280; onTriggered: root.requestCompletion() }
   Timer { id: autosave; interval: 600; onTriggered: root.saveEditor() }
   Timer { id: autosaveDeadline; interval: 3000; onTriggered: root.saveEditor() }
   Component.onDestruction: if (editorOpen) saveEditor()
@@ -381,21 +326,14 @@ Panel {
                   rightPadding: Style.space(5); topPadding: editor.topPadding
                 }
               }
-              onTextChanged: { codeHighlightTimer.restart(); if (root.editorOpen && text !== root.savedText) { autosave.restart(); if (!autosaveDeadline.running) autosaveDeadline.start(); completionTimer.restart(); root.completions = [] } }
-              onCursorPositionChanged: { root.completionSeq++; root.completions = [] }
+              onTextChanged: { codeHighlightTimer.restart(); if (root.editorOpen && text !== root.savedText) { autosave.restart(); if (!autosaveDeadline.running) autosaveDeadline.start() } }
               Keys.onPressed: function(event) {
-                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Space) { root.requestCompletion(); event.accepted = true }
-                else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.saveEditor(); event.accepted = true }
+                if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.saveEditor(); event.accepted = true }
                 else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Return) { root.runTests(); event.accepted = true }
               }
               Keys.onTabPressed: function(event) { root.changeIndent(!!(event.modifiers & Qt.ShiftModifier)); event.accepted = true }
               Keys.onBacktabPressed: function(event) { root.changeIndent(true); event.accepted = true }
             }
-          }
-          Text { text: root.lspStatus || "Ctrl+Space for Rust suggestions"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
-          Repeater {
-            model: root.completions
-            Button { required property var modelData; width: parent.width; leftAlign: true; text: modelData.label; onClicked: root.applyCompletion(modelData) }
           }
         }
         Controls.ScrollView {

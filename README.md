@@ -1,6 +1,6 @@
 # Rustling
 
-Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) learning path in the Omarchy top bar. The popup follows Rustlings' exercise order and shows its instructions, hints, completion state, and reference solutions. Solve exercises in the built-in Rust editor with syntax colors and rust-analyzer suggestions, then press **Run**. The check is performed by the installed Rustlings CLI, including its compile, test, Clippy, and runtime rules.
+Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) learning path in the Omarchy top bar. The popup follows Rustlings' exercise order and shows its instructions, hints, completion state, and reference solutions. Solve exercises in the built-in Rust editor with syntax colors, then press **Run**. The check is performed by the installed Rustlings CLI, including its compile, test, Clippy, and runtime rules.
 
 The plugin bundles the complete upstream exercise path, hints, and solutions under `upstream/`; `upstream/REVISION` records the source commit, and `upstream/LICENSE` carries the MIT license. It works offline after installation. When you open the popup, Rustling checks the official repository at most once per day and imports new exercises and metadata into your personal workspace. If the network is unavailable, your current workspace still works. Exercise files you have edited are kept when upstream changes them; newer upstream copies can be found in `~/.local/share/rustling/upstream-git/`. The popup shows the upstream revision and update status.
 
@@ -17,7 +17,7 @@ omarchy restart shell
 
 Click the Rust logo on the bar. Rustling creates `~/.local/share/rustling/rustlings/` from its bundled snapshot on first use. Your exercises and Rustlings' `.rustlings-state.txt` live there. The bundled catalog has the same learning order as the upstream repository. The source files are ordinary Rustlings exercise files, and the workspace can also be used with `rustlings` in a terminal.
 
-Select any exercise, use **Solve here**, and press **Run** or **Ctrl+Enter**. **Tab** inserts four spaces and **Shift+Tab** removes up to four leading spaces. **Ctrl+Space** requests rust-analyzer suggestions if rust-analyzer is installed. **Show solution** reveals the upstream reference answer. For Rustlings exercises with a trailing `#[cfg(test)] mod tests`, the mini editor hides the test module while preserving it on disk for Rustlings. **Open in VS Code** opens the same workspace.
+Select any exercise, use **Solve here**, and press **Run** or **Ctrl+Enter**. **Tab** inserts four spaces and **Shift+Tab** removes up to four leading spaces. **Show solution** reveals the upstream reference answer. For Rustlings exercises with a trailing `#[cfg(test)] mod tests`, the mini editor hides the test module while preserving it on disk for Rustlings. **Open in VS Code** opens the same workspace.
 
 Update the plugin UI itself after a merged release with `omarchy plugin update community.rustling` and `omarchy restart shell`. Upstream exercise content updates independently while the popup is open. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
 
@@ -27,7 +27,7 @@ The previous custom daily projects under `~/Documents/Daily Rust/` and progress 
 
 ## Development
 
-The repository root is the Omarchy plugin folder. `BarWidget.qml` places the icon; `Panel.qml` provides the learning path and editor; `rustlings_wrapper.py` builds and refreshes the workspace and invokes the official CLI. `upstream/` is a pinned complete snapshot of the official exercise content. `RustSyntax.js` and `lsp_bridge.py` support the editor.
+The repository root is the Omarchy plugin folder. `BarWidget.qml` places the icon; `Panel.qml` provides the learning path and editor; `rustlings_wrapper.py` builds and refreshes the workspace and invokes the official CLI. `upstream/` is a pinned complete snapshot of the official exercise content. `RustSyntax.js` colors code in the editor.
 
 Run checks:
 
