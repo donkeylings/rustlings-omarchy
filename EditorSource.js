@@ -24,3 +24,21 @@ function splitRustlings(text, hasTests) {
   if (!found) return {source: text, hiddenTests: ""}
   return {source: text.slice(0, found.index), hiddenTests: text.slice(found.index)}
 }
+
+// Collect task comments embedded in the editable code, including continuation
+// lines, so long TODOs can wrap in the detached window.
+function taskNotes(source) {
+  var lines = source.split(/\r?\n/)
+  var blocks = []
+  for (var i = 0; i < lines.length; i++) {
+    if (!/^\s*\/\/\s*TODO\b/.test(lines[i])) continue
+    var block = []
+    do {
+      block.push(lines[i].replace(/^\s*\/\/ ?/, "").trimEnd())
+      i++
+    } while (i < lines.length && /^\s*\/\//.test(lines[i]))
+    blocks.push(block.join("\n"))
+    i--
+  }
+  return blocks.join("\n\n")
+}
