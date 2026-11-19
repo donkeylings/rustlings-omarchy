@@ -2,7 +2,7 @@
 
 Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) learning path in the Omarchy top bar. The popup follows Rustlings' exercise order and shows its instructions, hints, completion state, and reference solutions. Solve exercises in the built-in Rust editor with syntax colors and rust-analyzer suggestions, then press **Run**. The check is performed by the installed Rustlings CLI, including its compile, test, Clippy, and runtime rules.
 
-The plugin bundles all 95 exercises, hints, and solutions from Rustlings revision `f7b9b3c5882a1a43275130b95142d94f847526f5` (v6.5.0) under `upstream/`, with the upstream MIT license at `upstream/LICENSE`. It works offline after installation. When you open the popup, Rustling checks the official repository at most once per day and imports new exercises and metadata into your personal workspace. If the network is unavailable, your current workspace still works. Exercise files you have edited are kept when upstream changes them; newer upstream copies can be found in `~/.local/share/rustling/upstream-git/`. The popup shows the upstream revision and update status.
+The plugin bundles the complete upstream exercise path, hints, and solutions under `upstream/`; `upstream/REVISION` records the source commit, and `upstream/LICENSE` carries the MIT license. It works offline after installation. When you open the popup, Rustling checks the official repository at most once per day and imports new exercises and metadata into your personal workspace. If the network is unavailable, your current workspace still works. Exercise files you have edited are kept when upstream changes them; newer upstream copies can be found in `~/.local/share/rustling/upstream-git/`. The popup shows the upstream revision and update status.
 
 ## Install
 
@@ -39,3 +39,7 @@ node tests/test_rust_syntax.cjs
 ```
 
 The GitHub App helper `tools/github_app.py` creates commits and pull requests under the dedicated `rustling-codex[bot]` identity. It reads its private configuration from outside this repository. Do not commit an App key or a personal token.
+
+### Upstream exercise PRs
+
+`python3 tools/sync_upstream.py` fetches the official Rustlings repository, validates its exercise catalog, Cargo bins, input files, and reference solutions, then refreshes `upstream/` only when course files change. It reports newly added and removed exercise IDs as JSON. Use `--source /path/to/rustlings` to inspect an existing checkout. The existing Rustling Codex schedule runs at 11:00, 17:00, and 20:00 Helsinki time and checks this script before other roadmap work. When it finds a change, it opens a review PR with the GitHub App identity and requests JoonasM and OssiRuhanen. The scheduled check requires this machine's Codex automation and GitHub App credentials to be available; the plugin's per-user online refresh continues independently.

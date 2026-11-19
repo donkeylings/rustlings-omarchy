@@ -16,7 +16,8 @@ Rustling is a wrapper for the [official Rustlings](https://github.com/rust-lang/
 - [ ] Add a reset action for individual exercises, matching `rustlings reset`, with a preview of the file to be replaced.
 - [ ] Improve the mini editor's multiline indentation, completion ranges, and line diagnostics for Rustlings files.
 - [ ] Add a compatibility check for newer Rustlings CLI versions and upstream metadata changes; surface failures in the popup.
-- [ ] Add release CI for upstream snapshot validation and a review PR when the bundled snapshot changes.
+- [x] Validate upstream snapshots and open a review PR through the Rustling Codex schedule when course files change.
+- [ ] Move upstream monitoring to a GitHub-hosted workflow if the local Codex schedule becomes unreliable or maintainers want checks while this machine is offline.
 - [ ] Add a fresh install smoke test covering the complete Rustlings path on a supported Omarchy release.
 
 New roadmap items should improve the Rustlings wrapper or its compatibility with upstream. Exercise authorship, course order, hints, and solutions belong to the upstream Rustlings project.
