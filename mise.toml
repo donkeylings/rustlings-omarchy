@@ -1,3 +1,7 @@
 [tasks.refresh]
 description = "Reinstall Rustling from Git and restart the Omarchy shell"
 run = "bash tools/refresh-plugin.sh"
+
+[tasks.validate]
+description = "Validate the plugin manifest and QML against the installed Omarchy shell"
+run = "bash tools/validate-plugin.sh"
