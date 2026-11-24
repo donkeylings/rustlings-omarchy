@@ -163,23 +163,25 @@ def refresh(force=False):
     if shutil.which("git") is None:
         return "Git is unavailable; using bundled Rustlings exercises"
     try:
-        if not (CACHE / ".git").exists():
-            with tempfile.TemporaryDirectory(dir=DATA) as temp:
-                checkout = Path(temp) / "rustlings"
-                subprocess.run(["git", "clone", "--depth", "1", REMOTE, str(checkout)],
-                               check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
-                if CACHE.exists():
-                    shutil.rmtree(CACHE)
-                os.replace(checkout, CACHE)
-        else:
-            subprocess.run(["git", "-C", str(CACHE), "fetch", "--depth", "1", "origin", "main"],
+        # Always clone the fixed HTTPS source into a fresh directory. A cached
+        # checkout's origin or Git config can be changed outside this plugin.
+        with tempfile.TemporaryDirectory(dir=DATA) as temp:
+            checkout = Path(temp) / "rustlings"
+            subprocess.run(["git", "clone", "--depth", "1", REMOTE, str(checkout)],
                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
-            subprocess.run(["git", "-C", str(CACHE), "reset", "--hard", "FETCH_HEAD"],
-                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
-        revision = subprocess.check_output(["git", "-C", str(CACHE), "rev-parse", "HEAD"], text=True).strip()
-        upstream = CACHE
-        (upstream / "info.toml").write_bytes((upstream / "rustlings-macros/info.toml").read_bytes())
-        count = sync(upstream, revision)
+            revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"],
+                                               text=True, timeout=5).strip()
+            (checkout / "info.toml").write_bytes((checkout / "rustlings-macros/info.toml").read_bytes())
+            count = sync(checkout, revision)
+            previous = Path(temp) / "previous-cache"
+            if CACHE.exists():
+                os.replace(CACHE, previous)
+            try:
+                os.replace(checkout, CACHE)
+            except OSError:
+                if previous.exists():
+                    os.replace(previous, CACHE)
+                raise
         atomic_text(LAST_CHECK, json.dumps({"at": time.time(), "revision": revision}))
         return f"Rustlings updated to {revision[:8]}" + (f"; {count} edited files preserved" if count else "")
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as exc:
@@ -247,7 +249,7 @@ def run(name):
     env = dict(os.environ, NO_COLOR="1", CARGO_TERM_COLOR="never")
     # Desktop processes may not inherit the shell's Cargo PATH setup.
     cargo_bin = Path(env.get("CARGO_HOME") or Path.home() / ".cargo") / "bin"
-    env["PATH"] = os.pathsep.join((env.get("PATH", os.defpath), str(cargo_bin)))
+    env["PATH"] = os.pathsep.join((str(cargo_bin), env.get("PATH", os.defpath)))
     rustlings = shutil.which("rustlings", path=env["PATH"])
     if rustlings is None:
         print("Rustlings CLI was not found in PATH or Cargo's bin directory. "
