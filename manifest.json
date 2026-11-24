@@ -3,14 +3,14 @@
   "id": "community.rustling",
   "name": "Rustling",
   "version": "2.1.1",
-  "author": "Rustling contributors",
+  "author": "donkeylings",
   "license": "MIT",
-  "description": "Play the official Rustlings learning path in the Omarchy bar",
+  "description": "Play official Rustlings exercises in the Omarchy bar and a tiled editor window",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Rustling",
-    "description": "Official Rustlings exercises, hints, checks and solutions",
+    "description": "Practice official Rustlings exercises from the top bar",
     "category": "Development",
     "allowMultiple": false
   }
