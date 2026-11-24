@@ -26,7 +26,7 @@ Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html)
 ### 2. Validate on a clean Omarchy install
 
 - [x] Keep a root manifest with `kinds: ["bar-widget"]` and `entryPoints.barWidget: "BarWidget.qml"`; `Panel.qml` is loaded by that widget. `omarchy plugin validate .` passes on the current checkout.
-- [ ] Run `qmllint -I "$OMARCHY_PATH/shell" BarWidget.qml Panel.qml` with the supported Omarchy/Qt tools, and resolve release-relevant errors.
+- [x] Validate both QML entry files against the installed Omarchy shell with `mise run validate`. Its temporary `qs` import mapping resolves shell modules; import, type-resolution, and inheritance failures are errors. Qt still reports dynamic-property warnings for shell and loader objects.
 - [ ] Add and run a fresh-install smoke test on a supported Omarchy release: install from the public Git URL, enable the bar icon, open a Rustlings exercise, edit and run it, update the plugin, and confirm learner files and progress survive.
 - [ ] Exercise the shell lifecycle from the development guide: click and Escape, `omarchy-shell shell summon` and `hide`, disable and re-enable, restart, and remove. Verify the bar remains healthy and removal leaves a clear path to reinstall.
 - [ ] Review the plugin's user-permission commands and fixed HTTPS update source. Check timeouts, validation of upstream content, failed-network behavior, and preservation of learner edits. The plugin runs inside Omarchy's unsandboxed shell.

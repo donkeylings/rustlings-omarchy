@@ -38,11 +38,13 @@ The repository root is the Omarchy plugin folder. `BarWidget.qml` places the ico
 Run checks:
 
 ```sh
-omarchy plugin validate .
+mise run validate
 python3 -m unittest discover -s tests
 node tests/test_editor_source.cjs
 node tests/test_rust_syntax.cjs
 ```
+
+The validation task needs `qmllint` from Qt 6 Declarative and an installed Omarchy shell. It checks the manifest and both QML files with the shell imports resolved. Qt may still report warnings for properties supplied dynamically by the shell or a `Loader`; unresolved imports and types fail the task.
 
 The GitHub App helper `tools/github_app.py` creates commits and pull requests under the dedicated `rustling-codex[bot]` identity. It reads its private configuration from outside this repository. Do not commit an App key or a personal token.
 
