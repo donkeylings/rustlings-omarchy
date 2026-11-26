@@ -8,14 +8,20 @@ The plugin bundles the complete upstream exercise path, hints, and solutions und
 
 Rustling's own QML, Python, JavaScript, and scripts are MIT licensed under the root [`LICENSE`](LICENSE). The bundled Rustlings exercise and solution files remain under the upstream [MIT license](upstream/LICENSE), with the upstream copyright notice preserved separately.
 
+## Requirements
+
+- Omarchy with the shell plugin commands and a top bar.
+- Git and Python 3.11 or newer. Python's `tomllib` reads the official Rustlings exercise catalog.
+- Rust, Cargo, Clippy, and the official Rustlings CLI. Rustlings performs the exercise checks; the plugin does not bundle the CLI.
+
 ## Install
 
-Install Rust and the official Rustlings CLI first:
+Once this repository is public, install Rust and the official Rustlings CLI, then add the plugin:
 
 ```sh
 omarchy pkg add rust
 cargo install rustlings --locked
-omarchy plugin add git@github.com:donkeylings/rustlings-omarchy.git --enable
+omarchy plugin add https://github.com/donkeylings/rustlings-omarchy.git --enable
 omarchy restart shell
 ```
 
@@ -25,7 +31,15 @@ Click the Rust logo on the bar. Rustling creates `~/.local/share/rustling/rustli
 
 Select any exercise and use **Solve**. Rustling immediately checks the exercise and shows the compiler or test output in the editor; after editing, press **Run** or **Ctrl+Enter** to check again. Choose **Open window** to move the current view into a normal desktop window, which Hyprland tiles with other windows by default; it gives longer exercises more editor and instruction space. Long TODO comments inside the code also appear in a wrapped **Task notes** section there. Use **Use popup** to return without losing the current exercise. The window can be resized or scrolled when its content is taller than the screen. Use the arrow above compiler output to expand or collapse its height when reading longer errors. For exercises such as `if2` that ask you to read their tests, use **View tests** in Solve mode to switch between the editable code and a read-only, syntax-colored view of the exercise's test module. The tests remain in the file on disk when you edit or run the exercise. The source file's task comments are shown in the editor, while the basic view keeps the exercise list clear of a repeated TODO box. After a successful check, the green **Next exercise** button opens the next unfinished exercise directly in the editor and checks it. The learning-path list centers on your selected exercise when you open the popup or return from the editor. **Tab** inserts four spaces and **Shift+Tab** removes up to four leading spaces. **Reveal reference solution** asks for confirmation before showing the upstream answer. **Reset…** previews your current file and the starter version, then restores the starter and marks that exercise pending after confirmation. A copy of the replaced file is saved in `~/.local/share/rustling/reset-backups/`.
 
-After a merged release, run `mise run refresh` from this repository. The task checks the Git source, removes the installed plugin, reinstalls it from the repository's default branch, enables it, and restarts Omarchy shell. It refuses to discard local changes in the installed plugin checkout. Your exercise workspace in `~/.local/share/rustling/rustlings/` stays separate. The task installs published Git commits; local unpushed edits need a separate development workflow. Upstream exercise content updates independently while the popup is open. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
+## Updates and data
+
+To update the installed plugin after a release, run `omarchy plugin update community.rustling`. This pulls plugin code from its Git repository; it does not replace your exercise workspace. The plugin separately checks the official Rustlings course at most once per day when the popup opens. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
+
+The plugin stores your exercise files, Rustlings completion state, upstream cache, and reset backups under `~/.local/share/rustling/`. The selected exercise is kept in Omarchy's bar settings. Rustling has no separate settings file or in-plugin configuration page. Removing or updating the plugin does not delete the learner workspace.
+
+To remove the plugin, run `omarchy plugin remove community.rustling`. The command removes the installed plugin folder and unloads it from the bar. Keep the data directory if you may reinstall; remove it separately only if you also want to discard your exercises and progress.
+
+For development checkouts, `mise run refresh` reinstalls the plugin from the repository's default branch and restarts Omarchy shell. It refuses to discard local changes in the installed checkout. Local unpushed edits need a separate development workflow.
 
 ## Existing Rustling users
 
