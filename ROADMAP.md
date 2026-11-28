@@ -33,7 +33,8 @@ Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html)
 
 ### 3. Package the release
 
-- [ ] Complete the README for public users: prerequisites (Rust/Cargo, Rustlings CLI, Python, Git), install, solve flow, updates, configuration, removal, data location, and upstream attribution. Confirm the examples work on a fresh user account.
+- [x] Document public prerequisites, install, solve flow, updates, configuration, removal, data location, and upstream attribution in the README.
+- [ ] Confirm the public install and update examples on a fresh user account after the repository becomes public.
 - [ ] Review the release diff, bump the manifest version, record release notes, and tag the tested commit. A tag is a project release practice; the marketplace guide submits the repository's current commit.
 - [ ] Optionally add a `preview.png` showing the bar widget and editor. The marketplace accepts a listing without a preview.
 
