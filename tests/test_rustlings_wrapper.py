@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,7 +50,7 @@ class RustlingsWrapperTests(unittest.TestCase):
                     self.assertEqual(run.call_args_list[0].args[0], [str(cargo), "clippy", "--version"])
                     self.assertEqual(run.call_args.args[0], [str(cli), "run", "intro1"])
                     child_env = run.call_args.kwargs["env"]
-                    self.assertEqual(child_env["PATH"], f"/usr/bin:/bin:{cargo_bin}")
+                    self.assertEqual(child_env["PATH"], f"{cargo_bin}:/usr/bin:/bin")
                     self.assertEqual(child_env["NO_COLOR"], "1")
 
     def test_run_reports_missing_clippy_before_rustlings(self):
@@ -101,6 +102,40 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(result["completed"], ["intro1"])
         self.assertEqual(result["conflicts"], ["exercises/00_intro/intro2.rs"])
         self.assertIn("new upstream", upstream.read_text())
+
+    def test_refresh_uses_fixed_source_even_with_changed_cached_origin(self):
+        wrapper.ensure()
+        edited = wrapper.WORK / "exercises/00_intro/intro2.rs"
+        edited.write_text("// My answer stays here\n")
+        (wrapper.CACHE / ".git").mkdir(parents=True)
+        (wrapper.CACHE / ".git/config").write_text("[remote \"origin\"]\nurl = https://example.invalid/other.git\n")
+
+        def clone(command, **kwargs):
+            self.assertEqual(command[:5], ["git", "clone", "--depth", "1", wrapper.REMOTE])
+            checkout = Path(command[-1])
+            shutil.copytree(wrapper.BUILTIN, checkout)
+            (checkout / "rustlings-macros").mkdir()
+            shutil.copyfile(wrapper.BUILTIN / "info.toml", checkout / "rustlings-macros/info.toml")
+            (checkout / ".git").mkdir()
+
+        with patch.object(wrapper.subprocess, "run", side_effect=clone) as git_run, \
+             patch.object(wrapper.subprocess, "check_output", return_value="a" * 40 + "\n"):
+            self.assertIn("Rustlings updated", wrapper.refresh(force=True))
+        self.assertEqual(git_run.call_count, 1)
+        self.assertEqual(edited.read_text(), "// My answer stays here\n")
+        self.assertFalse((wrapper.CACHE / ".git/config").exists())
+
+    def test_failed_refresh_keeps_cached_source_and_learner_edits(self):
+        wrapper.ensure()
+        edited = wrapper.WORK / "exercises/00_intro/intro2.rs"
+        edited.write_text("// Still learning\n")
+        wrapper.CACHE.mkdir()
+        (wrapper.CACHE / "marker").write_text("previous snapshot")
+
+        with patch.object(wrapper.subprocess, "run", side_effect=subprocess.TimeoutExpired("git clone", 20)):
+            self.assertIn("Update unavailable", wrapper.refresh(force=True))
+        self.assertEqual(edited.read_text(), "// Still learning\n")
+        self.assertEqual((wrapper.CACHE / "marker").read_text(), "previous snapshot")
 
     def test_reset_previews_restores_and_marks_only_one_exercise_pending(self):
         wrapper.ensure()
