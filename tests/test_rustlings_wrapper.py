@@ -102,6 +102,20 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(result["completed"], ["intro1"])
         self.assertEqual(result["conflicts"], ["exercises/00_intro/intro2.rs"])
         self.assertIn("new upstream", upstream.read_text())
+        wrapper.ensure()
+        self.assertEqual(json.loads(wrapper.STATUS.read_text())["conflicts"],
+                         ["exercises/00_intro/intro2.rs"])
+        self.assertEqual(wrapper.sync(candidate, "new-revision"), 1)
+        edited.write_text(upstream.read_text())
+        wrapper.publish_status()
+        self.assertEqual(json.loads(wrapper.STATUS.read_text())["conflicts"], [])
+
+    def test_local_edit_is_not_reported_as_upstream_conflict(self):
+        wrapper.ensure()
+        edited = wrapper.WORK / "exercises/00_intro/intro2.rs"
+        edited.write_text("// My answer\n")
+        self.assertEqual(wrapper.sync(wrapper.BUILTIN, (wrapper.BUILTIN / "REVISION").read_text().strip()), 0)
+        self.assertEqual(json.loads(wrapper.STATUS.read_text())["conflicts"], [])
 
     def test_refresh_uses_fixed_source_even_with_changed_cached_origin(self):
         wrapper.ensure()

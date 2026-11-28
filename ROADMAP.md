@@ -49,7 +49,7 @@ Release is ready to submit only when every required item in gates 1–3 is compl
 
 These improvements can continue alongside release preparation; they are not prerequisites for the first marketplace listing unless testing reveals a release-blocking defect.
 
-- [ ] Show update conflicts and let learners compare an edited exercise with its newer upstream version.
+- [x] Keep upstream update conflicts visible across checks and let learners compare an edited exercise with its newer upstream version in Solve mode.
 - [x] Add a reset action for individual exercises, matching `rustlings reset`, with a preview of the file to be replaced.
 - [ ] Improve multiline indentation and show compiler diagnostics at the relevant line.
 - [ ] Check compatibility with newer Rustlings CLI versions and upstream metadata; surface failures in the popup.

@@ -81,6 +81,7 @@ def sync(source, revision):
     cargo = manifest(source)
     previous = read_json(BASE, {})
     old = previous.get("files", {})
+    prior_conflicts = set(previous.get("conflicts", []))
     new = {}
     conflicts = []
     WORK.mkdir(parents=True, exist_ok=True)
@@ -98,7 +99,7 @@ def sync(source, revision):
         dst = WORK / rel
         new[key] = digest(src)
         if dst.exists() and digest(dst) != old.get(key):
-            if digest(dst) != new[key]:
+            if digest(dst) != new[key] and (old.get(key) != new[key] or key in prior_conflicts):
                 conflicts.append(key)
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +108,8 @@ def sync(source, revision):
     atomic_text(WORK / "Cargo.toml", cargo)
     if not (WORK / ".rustlings-state.txt").exists():
         atomic_text(WORK / ".rustlings-state.txt", f"DON'T EDIT THIS FILE!\n\n{entries[0]['name']}\n\n")
-    atomic_text(BASE, json.dumps({"schema": 1, "revision": revision, "files": new}, sort_keys=True))
+    atomic_text(BASE, json.dumps({"schema": 1, "revision": revision, "files": new,
+                                  "conflicts": conflicts}, sort_keys=True))
     publish_status(entries, revision, conflicts)
     return len(conflicts)
 
@@ -122,10 +124,15 @@ def state(entries):
 
 
 def publish_status(entries=None, revision=None, conflicts=None):
+    baseline = read_json(BASE, {})
     if entries is None:
         entries = metadata(WORK)
     if revision is None:
-        revision = read_json(BASE, {}).get("revision", "")
+        revision = baseline.get("revision", "")
+    if conflicts is None:
+        conflicts = [key for key in baseline.get("conflicts", [])
+                     if key in baseline.get("files", {}) and (WORK / key).is_file()
+                     and digest(WORK / key) != baseline["files"][key]]
     catalog = []
     for entry in entries:
         name = entry["name"]
@@ -143,7 +150,7 @@ def publish_status(entries=None, revision=None, conflicts=None):
                         "test": entry.get("test", True),
                         "solution": f"solutions/{directory + '/' if directory else ''}{name}.rs"})
     result = {"revision": revision, "exercises": catalog, "completed": state(entries),
-              "conflicts": conflicts or [], "updated": int(time.time())}
+              "conflicts": conflicts, "updated": int(time.time())}
     atomic_text(STATUS, json.dumps(result, indent=2) + "\n")
     return result
 

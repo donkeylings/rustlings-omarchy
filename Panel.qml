@@ -22,6 +22,9 @@ Panel {
   property bool skipInitialCheck: false
   property bool hintShown: false
   property bool testsShown: false
+  property bool compareShown: false
+  property string comparePendingId: ""
+  property string upstreamText: ""
   property bool solutionShown: false
   property bool solutionConfirmShown: false
   property bool resetConfirmShown: false
@@ -50,6 +53,7 @@ Panel {
     macro: lightCodeTheme ? "#92400e" : "#fbbf24"
   })
   readonly property string highlightedTests: RustSyntax.toHtml(hiddenTests, syntaxColors)
+  readonly property string highlightedUpstream: RustSyntax.toHtml(upstreamText, syntaxColors)
   readonly property string dataPath: Quickshell.env("HOME") + "/.local/share/rustling"
   readonly property string workPath: dataPath + "/rustlings"
   readonly property string wrapperPath: Qt.resolvedUrl("rustlings_wrapper.py").toString().replace(/^file:\/\//, "")
@@ -62,6 +66,7 @@ Panel {
     return exercises.length ? exercises[0] : null
   }
   readonly property bool exerciseComplete: exercise && completed.indexOf(exercise.id) >= 0
+  readonly property bool exerciseConflict: exercise && (catalog.conflicts || []).indexOf(exercise.path) >= 0
   readonly property var nextExercise: {
     if (!exercise) return null
     var start = exercises.indexOf(exercise)
@@ -123,11 +128,28 @@ Panel {
     onLoaded: root.solutionText = text()
     onLoadFailed: root.solutionText = "Reference solution unavailable."
   }
+  FileView {
+    id: upstreamFile
+    path: root.exercise ? root.dataPath + "/upstream-git/" + root.exercise.path : ""
+    watchChanges: false
+    printErrors: false
+    onLoaded: {
+      if (!root.exercise || root.comparePendingId !== root.exercise.id) return
+      root.upstreamText = EditorSource.splitRustlings(text(), root.exercise.test).source
+      root.comparePendingId = ""
+      root.compareShown = true
+    }
+    onLoadFailed: {
+      if (root.comparePendingId === "") return
+      root.comparePendingId = ""
+      root.runStatus = "Could not open the newer upstream exercise. Try checking for updates again."
+    }
+  }
 
   Component.onCompleted: { ensureProc.command = ["python3", wrapperPath, "ensure"]; ensureProc.running = true }
   onSyntaxColorsChanged: codeHighlightTimer.restart()
   onExerciseChanged: {
-    hintShown = false; testsShown = false; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""
+    hintShown = false; testsShown = false; compareShown = false; comparePendingId = ""; upstreamText = ""; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""
     if (pendingEditorId !== "") Qt.callLater(root.openPendingEditor)
   }
   onOpenedChanged: if (opened) schedulePathScroll()
@@ -247,6 +269,12 @@ Panel {
     solutionConfirmShown = false
     solutionShown = true
     solutionFile.reload()
+  }
+  function toggleUpstreamCompare() {
+    if (compareShown) { compareShown = false; return }
+    if (!exercise || !exerciseConflict || !editorOpen || !saveEditor()) return
+    comparePendingId = exercise.id
+    upstreamFile.reload()
   }
   function previewReset() {
     if (!exercise || previewProc.running || resetProc.running || testProc.running || !saveEditor()) return
@@ -389,13 +417,14 @@ Panel {
                 width: parent.width
                 leftAlign: true
                 selected: root.exercise && root.exercise.id === modelData.id
-                text: (root.completed.indexOf(modelData.id) >= 0 ? "✓  " : "○  ") + modelData.id + " · " + modelData.topic
+                text: (root.completed.indexOf(modelData.id) >= 0 ? "✓  " : "○  ") + modelData.id + " · " + modelData.topic + (root.catalog.conflicts && root.catalog.conflicts.indexOf(modelData.path) >= 0 ? " · upstream changed" : "")
                 onClicked: root.hostWidget.selectExercise(modelData.id)
               }
             }
           }
         }
         Text { visible: root.exercise !== null; text: root.exercise ? root.exercise.id + " · " + root.exercise.topic : "Preparing Rustlings…"; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.title }
+        Text { visible: root.exerciseConflict; width: parent.width; text: "Upstream changed this exercise. Your edits were kept; open Solve to compare versions."; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Text { visible: root.exerciseComplete; text: "✓ Completed"; color: root.lightCodeTheme ? "#166534" : "#86efac"; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Button {
           visible: root.nextExercise !== null && root.exerciseComplete
@@ -450,6 +479,7 @@ Panel {
           Button { visible: root.editorOpen; text: "Save"; onClicked: root.saveEditor() }
           Button { visible: root.editorOpen; text: "Run"; selected: true; enabled: !testProc.running; onClicked: root.runTests() }
           Button { visible: root.editorOpen && root.hiddenTests !== ""; text: root.testsShown ? "Back to code" : "View tests"; onClicked: { root.testsShown = !root.testsShown; if (!root.testsShown) editor.forceActiveFocus() } }
+          Button { visible: root.editorOpen && root.exerciseConflict; text: root.compareShown ? "Hide upstream" : "Compare upstream"; onClicked: root.toggleUpstreamCompare() }
           Button { text: "Reset…"; enabled: !previewProc.running && !resetProc.running && !testProc.running; onClicked: root.previewReset() }
           Button { text: root.detached ? "Use popup" : "Open window"; onClicked: root.detached ? root.returnToPopup() : root.openWindow() }
         }
@@ -581,6 +611,23 @@ Panel {
               font.family: "JetBrainsMono Nerd Font"
               font.pixelSize: Style.font.body
             }
+          }
+        }
+        Text { visible: root.editorOpen && root.compareShown && root.exerciseConflict; text: "New upstream version (read-only)"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
+        Controls.ScrollView {
+          visible: root.editorOpen && root.compareShown && root.exerciseConflict
+          width: parent.width
+          height: Style.space(root.detached ? 260 : 150)
+          clip: true
+          Controls.TextArea {
+            text: root.highlightedUpstream
+            readOnly: true
+            selectByMouse: true
+            textFormat: TextEdit.RichText
+            wrapMode: TextEdit.NoWrap
+            color: Commons.Color.foreground
+            font.family: "JetBrainsMono Nerd Font"
+            font.pixelSize: Style.font.body
           }
         }
         Button {
