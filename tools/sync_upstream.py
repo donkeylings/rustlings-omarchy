@@ -35,12 +35,12 @@ def prepare(source, destination):
         shutil.copytree(source / tree, destination / tree, symlinks=True)
     for name in FILES:
         shutil.copyfile(source / name, destination / name)
-    shutil.copyfile(source / "rustlings-macros/info.toml", destination / "info.toml")
 
     # Reuse the same catalog and manifest parser that the plugin uses at run time.
     import sys
     sys.path.insert(0, str(ROOT))
     import rustlings_wrapper
+    shutil.copyfile(rustlings_wrapper.upstream_info(source), destination / "info.toml")
     entries = rustlings_wrapper.metadata(destination)
     rustlings_wrapper.manifest(destination)
     raw = tomllib.loads((destination / "dev-Cargo.toml").read_text())

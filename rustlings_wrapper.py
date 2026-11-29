@@ -46,6 +46,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def upstream_info(source):
+    for relative in ("info.toml", "rustlings-macros/info.toml"):
+        candidate = source / relative
+        if candidate.is_file():
+            return candidate
+    raise ValueError("Upstream Rustlings info.toml is missing")
+
+
 def metadata(source):
     info = tomllib.loads((source / "info.toml").read_text())
     entries = info["exercises"]
@@ -178,7 +186,9 @@ def refresh(force=False):
                            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
             revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"],
                                                text=True, timeout=5).strip()
-            (checkout / "info.toml").write_bytes((checkout / "rustlings-macros/info.toml").read_bytes())
+            info = upstream_info(checkout)
+            if info != checkout / "info.toml":
+                (checkout / "info.toml").write_bytes(info.read_bytes())
             count = sync(checkout, revision)
             previous = Path(temp) / "previous-cache"
             if CACHE.exists():
