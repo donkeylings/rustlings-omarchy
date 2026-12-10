@@ -177,6 +177,9 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(exercise.read_text(), "newer edit\n")
         self.assertFalse((wrapper.DATA / "reset-backups").exists())
 
+    def test_terminal_escape_sequences_are_stripped(self):
+        self.assertEqual(wrapper.ANSI.sub("", "\x1b[31mFAILED\x1b(B\x1b[m."), "FAILED.")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,7 +24,7 @@ STATUS = DATA / "rustlings-status.json"
 LAST_CHECK = DATA / "rustlings-last-check.json"
 REMOTE = "https://github.com/rust-lang/rustlings.git"
 SAFE = re.compile(r"^[A-Za-z0-9_]+$")
-ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\))")
+ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Za-z0-9])")
 
 
 def atomic_text(path, content):

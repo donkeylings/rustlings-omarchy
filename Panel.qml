@@ -36,6 +36,7 @@ Panel {
   property string highlightedHtml: ""
   property string lineNumberText: ""
   property string runOutput: ""
+  property var diagnostics: []
   property bool outputExpanded: false
   property string runStatus: ""
   property bool saveConfirmed: false
@@ -149,7 +150,7 @@ Panel {
   Component.onCompleted: { ensureProc.command = ["python3", wrapperPath, "ensure"]; ensureProc.running = true }
   onSyntaxColorsChanged: codeHighlightTimer.restart()
   onExerciseChanged: {
-    hintShown = false; testsShown = false; compareShown = false; comparePendingId = ""; upstreamText = ""; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""
+    hintShown = false; testsShown = false; compareShown = false; comparePendingId = ""; upstreamText = ""; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""; diagnostics = []
     if (pendingEditorId !== "") Qt.callLater(root.openPendingEditor)
   }
   onOpenedChanged: if (opened) schedulePathScroll()
@@ -212,7 +213,7 @@ Panel {
   function selectExercise(id) {
     if (testProc.running || resetProc.running || previewProc.running || ensureProc.running || updateProc.running || openingEditor || resetConfirmShown) return false
     if (editorOpen && !leaveEditor()) return false
-    runOutput = ""; runStatus = ""; outputExpanded = false
+    runOutput = ""; diagnostics = []; runStatus = ""; outputExpanded = false
     return true
   }
   function nextChallenge() {
@@ -257,7 +258,7 @@ Panel {
   }
   function runTests() {
     if (!exercise || !editorOpen || testProc.running || resetProc.running || resetConfirmShown || !saveEditor()) return
-    runOutput = ""; runStatus = "Running Rustlings check…"
+    runOutput = ""; diagnostics = []; runStatus = "Running Rustlings check…"
     testProc.command = ["python3", wrapperPath, "run", exercise.id]
     testProc.running = true
   }
@@ -290,12 +291,20 @@ Panel {
     resetProc.command = ["python3", wrapperPath, "reset", exercise.id, resetPreview.current_hash, resetPreview.original_hash]
     resetProc.running = true
   }
+  function applyEdit(change) {
+    if (change.end > change.start) editor.remove(change.start, change.end)
+    editor.insert(change.start, change.text)
+    editor.select(change.selectionStart, change.selectionEnd)
+  }
   function changeIndent(dedent) {
-    var pos = editor.cursorPosition
-    if (!dedent) { editor.insert(pos, "    "); editor.cursorPosition = pos + 4; return }
-    var start = editor.text.lastIndexOf("\n", pos - 1) + 1
-    var spaces = /^ {1,4}/.exec(editor.text.slice(start, start + 4))
-    if (spaces) { editor.remove(start, start + spaces[0].length); editor.cursorPosition = Math.max(start, pos - spaces[0].length) }
+    // insert() and remove() ignore readOnly, so check it while Rustlings runs.
+    if (!editor.readOnly) applyEdit(EditorSource.indent(editor.text, editor.selectionStart, editor.selectionEnd, dedent))
+  }
+  function showDiagnostic(item) {
+    if (item.line > EditorSource.lineCount(editor.text)) { testsShown = hiddenTests !== ""; return }
+    testsShown = false
+    editor.forceActiveFocus()
+    editor.cursorPosition = EditorSource.offsetOf(editor.text, item.line, item.column)
   }
   Process { id: ensureProc; onExited: function(code) { if (code === 0) { statusFile.reload(); root.refreshIfReady() } else root.runStatus = "Could not prepare the Rustlings workspace." } }
   Process {
@@ -305,7 +314,11 @@ Panel {
   }
   Process {
     id: testProc
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.runOutput = String(text || "").slice(-20000) }
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: {
+        root.runOutput = String(text || "").slice(-20000)
+        root.diagnostics = root.exercise ? EditorSource.diagnostics(root.runOutput, root.exercise.path) : []
+      }
+    }
     onExited: function(code) {
       statusFile.reload()
       root.runStatus = code === 0 ? "Completed!" : "Rustlings check did not pass"
@@ -332,6 +345,7 @@ Panel {
       if (code !== 0) { root.runStatus = "Reset failed. Preview the exercise again."; return }
       root.resetPreview = null
       root.runOutput = ""
+      root.diagnostics = []
       root.runStatus = "Exercise reset. Previous work was backed up."
       statusFile.reload()
       root.skipInitialCheck = true
@@ -561,6 +575,19 @@ Panel {
               background: Rectangle {
                 color: Commons.Color.background
                 clip: true
+                Repeater {
+                  model: root.diagnostics
+                  Rectangle {
+                    required property var modelData
+                    readonly property color tint: modelData.severity === "error" ? "#ef4444" : "#f59e0b"
+                    visible: modelData.line <= EditorSource.lineCount(editor.text)
+                    y: editor.positionToRectangle(EditorSource.offsetOf(editor.text, modelData.line, 1)).y - codeScroll.contentItem.contentY
+                    width: parent.width
+                    height: editor.cursorRectangle.height
+                    color: Qt.rgba(tint.r, tint.g, tint.b, 0.18)
+                    Rectangle { width: Style.space(3); height: parent.height; color: parent.tint }
+                  }
+                }
                 TextEdit {
                   x: -codeScroll.contentItem.contentX
                   y: -codeScroll.contentItem.contentY
@@ -586,10 +613,17 @@ Panel {
                   rightPadding: Style.space(5); topPadding: editor.topPadding
                 }
               }
-              onTextChanged: { codeHighlightTimer.restart(); if (root.editorOpen && text !== root.savedText) { autosave.restart(); if (!autosaveDeadline.running) autosaveDeadline.start() } }
+              onTextChanged: { root.diagnostics = []; codeHighlightTimer.restart(); if (root.editorOpen && text !== root.savedText) { autosave.restart(); if (!autosaveDeadline.running) autosaveDeadline.start() } }
               Keys.onPressed: function(event) {
                 if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_S) { root.saveEditor(); event.accepted = true }
-                else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Return) { root.runTests(); event.accepted = true }
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                  if (event.modifiers & Qt.ControlModifier) root.runTests()
+                  else if (!readOnly) root.applyEdit(EditorSource.newline(text, selectionStart, selectionEnd))
+                  event.accepted = true
+                }
+                else if (event.text === "}" && !readOnly && selectionStart === selectionEnd) {
+                  root.applyEdit(EditorSource.closingBrace(text, cursorPosition)); event.accepted = true
+                }
               }
               Keys.onTabPressed: function(event) { root.changeIndent(!!(event.modifiers & Qt.ShiftModifier)); event.accepted = true }
               Keys.onBacktabPressed: function(event) { root.changeIndent(true); event.accepted = true }
@@ -612,6 +646,26 @@ Panel {
               font.pixelSize: Style.font.body
             }
           }
+        }
+        Column {
+          visible: root.editorOpen && !root.resetConfirmShown && root.diagnostics.length > 0
+          width: parent.width
+          spacing: Style.space(3)
+          Repeater {
+            model: root.diagnostics.slice(0, 4)
+            Text {
+              required property var modelData
+              width: parent.width
+              text: (modelData.line > EditorSource.lineCount(editor.text) ? "Tests, line " : "Line ") + modelData.line + " · " + modelData.severity + ": " + modelData.message
+              textFormat: Text.PlainText
+              wrapMode: Text.WordWrap
+              color: modelData.severity === "error" ? (root.lightCodeTheme ? "#b91c1c" : "#fca5a5") : (root.lightCodeTheme ? "#92400e" : "#fbbf24")
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.showDiagnostic(parent.modelData) }
+            }
+          }
+          Text { visible: root.diagnostics.length > 4; text: "+" + (root.diagnostics.length - 4) + " more in compiler output"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
         }
         Text { visible: root.editorOpen && root.compareShown && root.exerciseConflict; text: "New upstream version (read-only)"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Controls.ScrollView {
