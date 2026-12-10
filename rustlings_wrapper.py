@@ -214,18 +214,28 @@ def selected(name):
     raise ValueError("Unknown exercise")
 
 
-def reset_source(entry):
+def snapshot():
+    """Return the upstream files matching the workspace revision, if present."""
     revision = read_json(BASE, {}).get("revision")
-    bundled_revision = (BUILTIN / "REVISION").read_text().strip()
-    if revision == bundled_revision:
-        source = BUILTIN
-    elif CACHE.is_dir() and (CACHE / ".git").is_dir():
-        head = subprocess.check_output(["git", "-C", str(CACHE), "rev-parse", "HEAD"], text=True).strip()
-        if head != revision:
-            raise ValueError("The saved upstream snapshot is unavailable; refresh Rustlings first")
-        source = CACHE
-    else:
-        raise ValueError("The saved upstream snapshot is unavailable; refresh Rustlings first")
+    if revision == (BUILTIN / "REVISION").read_text().strip():
+        return BUILTIN
+    if (CACHE / ".git").is_dir():
+        head = subprocess.run(["git", "-C", str(CACHE), "rev-parse", "HEAD"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
+        if head == revision:
+            return CACHE
+    return None
+
+
+def reset_source(entry):
+    source = snapshot()
+    if source is None:
+        # An interrupted update can leave the cache behind or ahead of the
+        # workspace. Update now instead of waiting for the next daily check.
+        refresh(force=True)
+        source = snapshot()
+    if source is None:
+        raise ValueError("The saved upstream snapshot is unavailable and could not be downloaded")
     rel = Path("exercises") / entry.get("dir", "") / f"{entry['name']}.rs"
     original = source / rel
     current = WORK / rel

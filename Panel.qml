@@ -334,10 +334,10 @@ Panel {
           root.resetPreview = JSON.parse(String(text || ""))
           root.resetConfirmShown = true
           root.runStatus = ""
-        } catch (e) { root.runStatus = "Could not preview the starter file. Try refreshing Rustlings." }
+        } catch (e) { root.runStatus = "Could not preview the starter file. Check your network connection and try again." }
       }
     }
-    onExited: function(code) { if (code !== 0) { root.resetConfirmShown = false; root.runStatus = "Could not preview the starter file. Try refreshing Rustlings." } }
+    onExited: function(code) { if (code !== 0) { root.resetConfirmShown = false; root.runStatus = "Could not preview the starter file. Check your network connection and try again." } }
   }
   Process {
     id: resetProc

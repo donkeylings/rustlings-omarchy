@@ -167,6 +167,25 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(), preview["current"])
 
+    def test_reset_recovers_when_cache_does_not_match_workspace(self):
+        wrapper.ensure()
+        base = json.loads(wrapper.BASE.read_text())
+        base["revision"] = "0" * 40
+        wrapper.BASE.write_text(json.dumps(base))
+
+        def update(force=False):
+            self.assertTrue(force)
+            base["revision"] = (wrapper.BUILTIN / "REVISION").read_text().strip()
+            wrapper.BASE.write_text(json.dumps(base))
+
+        with patch.object(wrapper, "refresh", side_effect=update):
+            self.assertEqual(wrapper.reset_preview("intro2")["path"], "exercises/00_intro/intro2.rs")
+
+        base["revision"] = "0" * 40
+        wrapper.BASE.write_text(json.dumps(base))
+        with patch.object(wrapper, "refresh"), self.assertRaisesRegex(ValueError, "could not be downloaded"):
+            wrapper.reset_preview("intro2")
+
     def test_reset_rejects_stale_preview_without_replacing_file(self):
         wrapper.ensure()
         exercise = wrapper.WORK / "exercises/00_intro/intro2.rs"
