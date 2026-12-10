@@ -102,7 +102,7 @@ Panel {
     onSaveFailed: root.saveError = "Could not save the exercise."
     onLoaded: {
       if (!root.openingEditor || !root.exercise) return
-      var parts = EditorSource.splitRustlings(text(), root.exercise.test)
+      var parts = EditorSource.splitRustlings(text(), root.exercise.hideTests)
       root.savedText = parts.source
       root.hiddenTests = parts.hiddenTests
       root.testsShown = false
@@ -136,7 +136,7 @@ Panel {
     printErrors: false
     onLoaded: {
       if (!root.exercise || root.comparePendingId !== root.exercise.id) return
-      root.upstreamText = EditorSource.splitRustlings(text(), root.exercise.test).source
+      root.upstreamText = EditorSource.splitRustlings(text(), root.exercise.hideTests).source
       root.comparePendingId = ""
       root.compareShown = true
     }
@@ -521,12 +521,12 @@ Panel {
           Text { text: "Your current file"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
           Controls.ScrollView {
             width: parent.width; height: Style.space(100); clip: true
-            Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.current, root.exercise.test).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
+            Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.current, root.exercise.hideTests).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
           }
           Text { text: "Starter file to restore"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
           Controls.ScrollView {
             width: parent.width; height: Style.space(100); clip: true
-            Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.original, root.exercise.test).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
+            Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.original, root.exercise.hideTests).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
           }
           Row {
             spacing: Style.space(8)
