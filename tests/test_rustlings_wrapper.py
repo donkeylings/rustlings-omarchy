@@ -186,6 +186,14 @@ class RustlingsWrapperTests(unittest.TestCase):
         with patch.object(wrapper, "refresh"), self.assertRaisesRegex(ValueError, "could not be downloaded"):
             wrapper.reset_preview("intro2")
 
+    def test_tests_with_todos_stay_editable_after_the_todo_is_removed(self):
+        wrapper.ensure()
+        (wrapper.WORK / "exercises/04_primitive_types/primitive_types4.rs").write_text("fn main() {}\n")
+        hidden = {item["id"]: item["hideTests"] for item in wrapper.publish_status()["exercises"]}
+        self.assertFalse(hidden["primitive_types4"])
+        self.assertFalse(hidden["structs1"])
+        self.assertTrue(hidden["if2"])
+
     def test_reset_rejects_stale_preview_without_replacing_file(self):
         wrapper.ensure()
         exercise = wrapper.WORK / "exercises/00_intro/intro2.rs"

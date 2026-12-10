@@ -23,6 +23,7 @@ BASE = DATA / "upstream-base.json"
 STATUS = DATA / "rustlings-status.json"
 LAST_CHECK = DATA / "rustlings-last-check.json"
 REMOTE = "https://github.com/rust-lang/rustlings.git"
+TEST_MODULE = re.compile(r"\n#\[cfg\(test\)\]\s*\nmod tests?\s*\{")
 SAFE = re.compile(r"^[A-Za-z0-9_]+$")
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Za-z0-9])")
 
@@ -131,6 +132,17 @@ def state(entries):
     return [e["name"] for e in entries if e["name"] in completed]
 
 
+def tests_need_edits(relative):
+    """Whether the starter exercise asks the learner to change its tests."""
+    # Judge the upstream starter, so removing a TODO does not hide the answer.
+    for source in (CACHE, BUILTIN, WORK):
+        path = source / relative
+        if path.is_file():
+            found = TEST_MODULE.search(path.read_text())
+            return bool(found) and "TODO" in path.read_text()[found.start():]
+    return False
+
+
 def publish_status(entries=None, revision=None, conflicts=None):
     baseline = read_json(BASE, {})
     if entries is None:
@@ -152,10 +164,12 @@ def publish_status(entries=None, revision=None, conflicts=None):
                 comments.append(line[2:].lstrip())
             elif line.strip():
                 break
+        relative = f"exercises/{directory + '/' if directory else ''}{name}.rs"
         catalog.append({"id": name, "topic": directory.replace("_", " ").lstrip("0123456789 "),
-                        "path": f"exercises/{directory + '/' if directory else ''}{name}.rs",
+                        "path": relative,
                         "hint": entry.get("hint", ""), "instructions": "\n".join(comments)[:4000],
                         "test": entry.get("test", True),
+                        "hideTests": entry.get("test", True) and not tests_need_edits(relative),
                         "solution": f"solutions/{directory + '/' if directory else ''}{name}.rs"})
     result = {"revision": revision, "exercises": catalog, "completed": state(entries),
               "conflicts": conflicts, "updated": int(time.time())}
