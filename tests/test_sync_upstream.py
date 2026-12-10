@@ -50,6 +50,12 @@ class SyncUpstreamTests(unittest.TestCase):
         self.assertTrue((self.target / "solutions/00_intro/intro2.rs").is_file())
         self.assertEqual((self.target / "REVISION").read_text().strip(), "a" * 40)
 
+    def test_accept_root_info_layout(self):
+        (self.source / "rustlings-macros/info.toml").rename(self.source / "info.toml")
+        result = sync_snapshot(self.source, self.target, "a" * 40)
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["exercises"], 95)
+
 
 if __name__ == "__main__":
     unittest.main()
