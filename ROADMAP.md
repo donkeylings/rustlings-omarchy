@@ -51,6 +51,6 @@ These improvements can continue alongside release preparation; they are not prer
 
 - [x] Keep upstream update conflicts visible across checks and let learners compare an edited exercise with its newer upstream version in Solve mode.
 - [x] Add a reset action for individual exercises, matching `rustlings reset`, with a preview of the file to be replaced.
-- [ ] Improve multiline indentation and show compiler diagnostics at the relevant line.
+- [x] Improve multiline indentation and show compiler diagnostics at the relevant line.
 - [ ] Check compatibility with newer Rustlings CLI versions and upstream metadata; surface failures in the popup.
 - [ ] Move upstream monitoring to a GitHub-hosted workflow if local Codex scheduling becomes unreliable or maintainers want checks while this machine is offline.
