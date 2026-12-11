@@ -16,6 +16,15 @@ Audit date: 2026-11-19. Repository state: private. Main commit reviewed: `69b897
 - Reachable commits contain three distinct non-noreply author email addresses and four distinct non-noreply committer email addresses. Those addresses are part of Git metadata and would become public with the history. This report intentionally does not repeat their values.
 - The bundled exercise and solution content comes from the official Rustlings snapshot. Its original copyright notice is preserved in `upstream/LICENSE`, separately from Rustling's own MIT notice. No font, image, or other binary asset is bundled.
 
-## Decision before changing visibility
+## Decision
 
-Keep the repository private until maintainers decide whether to publish the historical usernames and commit email metadata as they stand. Removing them would require a separately reviewed history rewrite, changing commit IDs and affecting existing branches and pull requests. After that decision, review the repository settings and make it public as a deliberate final release step.
+Decided 2026-12-11: publish the history as it is. Rewriting it or starting a fresh repository would lose history and contributor credit, and a rewrite in place would leave the old commits reachable through pull requests. The historical usernames and commit email metadata above will become public.
+
+## Rescan before publication
+
+Date: 2026-12-11. Repository state: private. Main commit reviewed: `5a515b5`.
+
+- Scanned all 100 commits and 485 blobs reachable from every branch and pull request head, with 247 tracked files on main (225 in the bundled snapshot).
+- Found no private-key header, common GitHub, AWS, Slack, or `sk-` token format, credential-bearing URL, or absolute home path. Found no historical filename for a credential, key, environment, database, or binary file.
+- Commit metadata contains three distinct non-noreply email addresses. Current files on main do not contain the former personal username.
+- Pull request descriptions and comments were not rechecked; the 2026-11-19 review of them does not cover later ones.
