@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ STATUS = DATA / "rustlings-status.json"
 LAST_CHECK = DATA / "rustlings-last-check.json"
 REMOTE = "https://github.com/rust-lang/rustlings.git"
 TEST_MODULE = re.compile(r"\n#\[cfg\(test\)\]\s*\nmod tests?\s*\{")
+BIN_PATH = re.compile(r"(?:exercises|solutions)/(?:[A-Za-z0-9_]+/)?[A-Za-z0-9_]+\.rs")
 SAFE = re.compile(r"^[A-Za-z0-9_]+$")
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Za-z0-9])")
 
@@ -34,6 +36,22 @@ def atomic_text(path, content):
         tmp.write(content)
         name = tmp.name
     os.replace(name, path)
+
+
+def atomic_copy(source, path):
+    # An interrupted copy must not leave a partial file that looks like an edit.
+    with tempfile.NamedTemporaryFile("wb", dir=path.parent, delete=False) as tmp:
+        tmp.write(source.read_bytes())
+        name = tmp.name
+    os.replace(name, path)
+
+
+def require_inside(source, relative):
+    """Refuse upstream paths that could read or write outside the checkout."""
+    # Upstream itself links dev-Cargo.toml to dev/Cargo.toml, so links that
+    # stay inside the checkout are fine.
+    if not (source / relative).resolve().is_relative_to(source.resolve()):
+        raise ValueError(f"Upstream symlink leaves the checkout: {relative}")
 
 
 def read_json(path, default):
@@ -49,6 +67,7 @@ def digest(path):
 
 def upstream_info(source):
     for relative in ("info.toml", "rustlings-macros/info.toml"):
+        require_inside(source, relative)
         candidate = source / relative
         if candidate.is_file():
             return candidate
@@ -56,6 +75,7 @@ def upstream_info(source):
 
 
 def metadata(source):
+    require_inside(source, "info.toml")
     info = tomllib.loads((source / "info.toml").read_text())
     entries = info["exercises"]
     if not entries or len({e["name"] for e in entries}) != len(entries):
@@ -71,6 +91,7 @@ def metadata(source):
 
 def source_files(source):
     for folder in ("exercises", "solutions"):
+        require_inside(source, folder)
         for path in (source / folder).rglob("*"):
             if path.is_symlink():
                 raise ValueError(f"Upstream symlink rejected: {path}")
@@ -78,10 +99,26 @@ def source_files(source):
                 yield path.relative_to(source)
 
 
+def check_manifest(cargo):
+    """Cargo acts on this file, so accept only the shape Rustlings needs."""
+    extra = set(cargo) - {"bin", "package", "dependencies", "profile", "lints"}
+    extra |= set(cargo.get("package", {})) - {"name", "edition", "publish"}
+    if extra:
+        raise ValueError(f"Unexpected Cargo setting: {', '.join(sorted(extra))}")
+    for target in cargo.get("bin", []):
+        if set(target) != {"name", "path"} or not BIN_PATH.fullmatch(target["path"]):
+            raise ValueError("Unexpected Cargo binary target")
+    for spec in cargo.get("dependencies", {}).values():
+        # Registry versions only: no git, path, or alternative registry sources.
+        if not isinstance(spec, str) and set(spec) - {"version", "features", "default-features"}:
+            raise ValueError("Unexpected Cargo dependency source")
+
+
 def manifest(source):
+    require_inside(source, "dev-Cargo.toml")
     raw = (source / "dev-Cargo.toml").read_text()
     raw = raw.split("\n", 1)[1].replace("../exercises/", "exercises/").replace("../solutions/", "solutions/")
-    tomllib.loads(raw)
+    check_manifest(tomllib.loads(raw))
     return raw
 
 
@@ -93,16 +130,18 @@ def sync(source, revision):
     prior_conflicts = set(previous.get("conflicts", []))
     new = {}
     conflicts = []
-    WORK.mkdir(parents=True, exist_ok=True)
     files = [(source / rel, rel) for rel in source_files(source)]
     for entry in entries:
         for filename in entry.get("input_files", []):
             if not SAFE.fullmatch(filename.removesuffix(".txt")) or not filename.endswith(".txt"):
                 raise ValueError("Invalid Rustlings input file")
-            src = source / "exercises" / entry.get("dir", "") / filename
+            relative = Path("exercises") / entry.get("dir", "") / filename
+            require_inside(source, relative)
+            src = source / relative
             if not src.is_file():
                 raise ValueError(f"Missing Rustlings input file {filename}")
             files.append((src, Path(filename)))
+    WORK.mkdir(parents=True, exist_ok=True)
     for src, rel in files:
         key = rel.as_posix()
         dst = WORK / rel
@@ -112,7 +151,7 @@ def sync(source, revision):
                 conflicts.append(key)
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
+        atomic_copy(src, dst)
     atomic_text(WORK / "info.toml", (source / "info.toml").read_text())
     atomic_text(WORK / "Cargo.toml", cargo)
     if not (WORK / ".rustlings-state.txt").exists():
@@ -197,7 +236,8 @@ def refresh(force=False):
         with tempfile.TemporaryDirectory(dir=DATA) as temp:
             checkout = Path(temp) / "rustlings"
             subprocess.run(["git", "clone", "--depth", "1", REMOTE, str(checkout)],
-                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20,
+                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
             revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"],
                                                text=True, timeout=5).strip()
             info = upstream_info(checkout)
@@ -215,7 +255,8 @@ def refresh(force=False):
                 raise
         atomic_text(LAST_CHECK, json.dumps({"at": time.time(), "revision": revision}))
         return f"Rustlings updated to {revision[:8]}" + (f"; {count} edited files preserved" if count else "")
-    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired,
+            ValueError, KeyError, TypeError, AttributeError) as exc:
         atomic_text(LAST_CHECK, json.dumps({"at": time.time(), "error": type(exc).__name__}))
         return f"Update unavailable; existing exercises kept ({type(exc).__name__})"
 
@@ -285,6 +326,21 @@ def reset(name, current_hash, original_hash):
     print(f"Reset {rel}; previous work saved to {backup_path}")
 
 
+def check(command, env, timeout=120):
+    """Run a check, stopping everything it started if it takes too long."""
+    # The exercise binary is a grandchild; killing only the CLI would leave a
+    # looping program running, so give the check its own process group.
+    with subprocess.Popen(command, cwd=WORK, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace",
+                          start_new_session=True) as process:
+        try:
+            output = process.communicate(timeout=timeout)[0]
+        except BaseException:
+            os.killpg(process.pid, signal.SIGKILL)
+            raise
+    return process.returncode, output
+
+
 def run(name):
     selected(name)
     env = dict(os.environ, NO_COLOR="1", CARGO_TERM_COLOR="never")
@@ -310,15 +366,13 @@ def run(name):
               "otherwise install Rust with `omarchy pkg add rust`.")
         return 3
     try:
-        result = subprocess.run([rustlings, "run", name], cwd=WORK, env=env,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, errors="replace", timeout=120)
+        code, output = check([rustlings, "run", name], env)
     except subprocess.TimeoutExpired:
         print("Rustlings check stopped after 120 seconds.")
         return 124
-    print(ANSI.sub("", result.stdout)[-20000:])
+    print(ANSI.sub("", output)[-20000:])
     publish_status()
-    return result.returncode
+    return code
 
 
 def main():

@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -43,13 +44,13 @@ class RustlingsWrapperTests(unittest.TestCase):
                 if custom_home:
                     environment["CARGO_HOME"] = str(cargo_home)
                 with patch.dict(os.environ, environment, clear=True), \
-                     patch.object(wrapper.subprocess, "run") as run:
-                    run.return_value.stdout = "check passed"
+                     patch.object(wrapper.subprocess, "run") as run, \
+                     patch.object(wrapper, "check", return_value=(0, "check passed")) as check:
                     run.return_value.returncode = 0
                     self.assertEqual(wrapper.run("intro1"), 0)
                     self.assertEqual(run.call_args_list[0].args[0], [str(cargo), "clippy", "--version"])
-                    self.assertEqual(run.call_args.args[0], [str(cli), "run", "intro1"])
-                    child_env = run.call_args.kwargs["env"]
+                    self.assertEqual(check.call_args.args[0], [str(cli), "run", "intro1"])
+                    child_env = check.call_args.args[1]
                     self.assertEqual(child_env["PATH"], f"{cargo_bin}:/usr/bin:/bin")
                     self.assertEqual(child_env["NO_COLOR"], "1")
 
@@ -69,11 +70,10 @@ class RustlingsWrapperTests(unittest.TestCase):
                     tools["cargo"].unlink()
                 with patch.dict(os.environ, environment, clear=True), \
                      patch("builtins.print") as output, \
-                     patch.object(wrapper.subprocess, "run", wraps=wrapper.subprocess.run) as run:
+                     patch.object(wrapper, "check") as check:
                     self.assertEqual(wrapper.run("intro1"), 3)
                     self.assertIn("rustup component add clippy", output.call_args.args[0])
-                    self.assertNotIn([str(tools["rustlings"]), "run", "intro1"],
-                                     [call.args[0] for call in run.call_args_list])
+                    check.assert_not_called()
 
     def test_complete_catalog_and_private_tests(self):
         wrapper.ensure()
@@ -193,6 +193,49 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertFalse(hidden["primitive_types4"])
         self.assertFalse(hidden["structs1"])
         self.assertTrue(hidden["if2"])
+
+    def test_timed_out_check_stops_the_programs_it_started(self):
+        wrapper.ensure()
+        marker = Path(self.temp.name) / "survived"
+        script = f"(sleep 1; touch '{marker}') & sleep 30"
+        with self.assertRaises(subprocess.TimeoutExpired):
+            wrapper.check(["sh", "-c", script], dict(os.environ), timeout=0.2)
+        time.sleep(1.5)
+        self.assertFalse(marker.exists())
+
+    def test_rejects_upstream_content_that_reaches_outside_the_course(self):
+        source = Path(self.temp.name) / "source"
+        shutil.copytree(wrapper.BUILTIN, source)
+        cargo = source / "dev-Cargo.toml"
+        original = cargo.read_text()
+        for old, new in (('publish = false', 'publish = false\nbuild = "x.rs"'),
+                         ('[profile.release]', '[build-dependencies]\ncc = "1"\n[profile.release]'),
+                         ('tokio = { version = "1",', 'tokio = { git = "https://example.invalid",'),
+                         ('../exercises/00_intro/intro1.rs', '../exercises/../../intro1.rs')):
+            with self.subTest(new=new):
+                self.assertIn(old, original)
+                cargo.write_text(original.replace(old, new, 1))
+                with self.assertRaisesRegex(ValueError, "Cargo"):
+                    wrapper.sync(source, "x")
+        cargo.write_text(original)
+        outside = Path(self.temp.name) / "outside"
+        outside.mkdir()
+        for name in ("dev-Cargo.toml", "info.toml", "solutions"):
+            with self.subTest(symlink=name):
+                real = outside / name
+                (source / name).rename(real)
+                (source / name).symlink_to(real)
+                with self.assertRaisesRegex(ValueError, "symlink"):
+                    wrapper.sync(source, "x")
+                (source / name).unlink()
+                real.rename(source / name)
+        self.assertFalse(wrapper.WORK.exists())
+        # Upstream's own layout: a link that stays inside the checkout.
+        (source / "dev").mkdir()
+        cargo.rename(source / "dev/Cargo.toml")
+        cargo.symlink_to("dev/Cargo.toml")
+        wrapper.sync(source, "x")
+        self.assertTrue((wrapper.WORK / "Cargo.toml").is_file())
 
     def test_reset_rejects_stale_preview_without_replacing_file(self):
         wrapper.ensure()

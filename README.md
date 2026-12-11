@@ -43,6 +43,15 @@ To remove the plugin, run `omarchy plugin remove community.rustling`. The comman
 
 For development checkouts, `mise run refresh` reinstalls the plugin from the repository's default branch and restarts Omarchy shell. It refuses to discard local changes in the installed checkout. Local unpushed edits need a separate development workflow.
 
+## What the plugin runs
+
+Omarchy shell plugins are not sandboxed, so Rustling runs with your user permissions. It starts `python3 rustlings_wrapper.py`, which in turn runs:
+
+- `git clone` of `https://github.com/rust-lang/rustlings.git`, at most once a day when the popup opens, or when **Reset…** needs a missing starter file. It stops after 20 seconds, and your existing exercises are kept if it fails.
+- `cargo clippy --version` and `rustlings run <exercise>` when you check an exercise. A check, including the exercise program, is stopped after 120 seconds.
+
+Checking an exercise compiles and runs Rust code from your workspace, so you are trusting the official Rustlings repository and its dependencies. Updates are refused if they contain symlinks leading outside the course, a Cargo build script, or dependencies from anywhere but the crates.io registry. Cargo may download those dependencies on first use. Web links in hints open in your browser when clicked.
+
 ## Existing Rustling users
 
 The previous custom daily projects under `~/Documents/Daily Rust/` and progress in `~/.local/share/rustling/progress.json` are **left intact**. They are not imported into Rustlings' different exercise set. Your new Rustlings work uses the separate workspace above. Keep the old project folders if you want to revisit that code.
