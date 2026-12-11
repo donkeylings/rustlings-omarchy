@@ -22,7 +22,7 @@ Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html)
 - [x] Decide how to handle historical personal identifiers: publish the history as it is, keeping contributor credit (2026-12-11).
 - [x] Make `donkeylings/rustlings-omarchy` public (2026-12-11).
 - [x] Keep the installed `community.rustling` ID as the permanent plugin ID and finalize the repository owner as marketplace author, descriptions, and Development category in `manifest.json`.
-- [ ] Set the release version in `manifest.json` alongside release notes and the tested tag in packaging gate 3.
+- [x] Set the release version in `manifest.json` alongside release notes and the tested tag in packaging gate 3.
 
 ### 2. Validate on a clean Omarchy install
 
@@ -36,8 +36,8 @@ Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html)
 
 - [x] Document public prerequisites, install, solve flow, updates, configuration, removal, data location, and upstream attribution in the README.
 - [ ] Confirm the public install and update examples on a fresh user account after the repository becomes public.
-- [ ] Review the release diff, bump the manifest version, record release notes, and tag the tested commit. A tag is a project release practice; the marketplace guide submits the repository's current commit.
-- [ ] Optionally add a `preview.png` showing the bar widget and editor. The marketplace accepts a listing without a preview.
+- [x] Review the release diff, bump the manifest version, record release notes, and tag the tested commit. A tag is a project release practice; the marketplace guide submits the repository's current commit. Released as `v2.2.0`; see [CHANGELOG.md](CHANGELOG.md).
+- [x] Optionally add a `preview.png` showing the bar widget and editor. The marketplace accepts a listing without a preview.
 
 ### 4. Submit and verify the listing
 
