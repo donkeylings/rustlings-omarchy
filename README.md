@@ -1,5 +1,12 @@
 # Rustling
 
+> [!IMPORTANT]
+> ## Thank you, Rustlings! 🦀
+>
+> This plugin is built on the official [**Rustlings**](https://github.com/rust-lang/rustlings) course. The exercises, hints, reference solutions, and the checker that runs them are all the work of the Rustlings authors and contributors, shared under the [MIT license](upstream/LICENSE). Without them, this plugin would not exist.
+>
+> Rustling is an independent community plugin. It is not an official Rustlings or Rust project, and it is not affiliated with or endorsed by them. Please report problems with the plugin [here](https://github.com/donkeylings/rustlings-omarchy/issues), and problems with the exercises [to Rustlings](https://github.com/rust-lang/rustlings/issues).
+
 See the [roadmap](ROADMAP.md) for product work and the Omarchy marketplace release gates.
 
 Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) learning path in the Omarchy top bar. The popup follows Rustlings' exercise order and shows its instructions, hints, completion state, and reference solutions. Solve exercises in the built-in Rust editor with syntax colors, then press **Run**. The check is performed by the installed Rustlings CLI, including its compile, test, Clippy, and runtime rules.
