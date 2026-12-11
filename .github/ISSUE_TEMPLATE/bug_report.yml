@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in Rustling does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the exercise name, for example `primitive_types4`.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `omarchy version`, `rustlings --version`, and the Rustling version or commit.
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: Check it for personal information before pasting.
+      render: shell
