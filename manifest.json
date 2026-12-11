@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "community.rustling",
   "name": "Rustling",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "author": "donkeylings",
   "license": "MIT",
   "description": "Play official Rustlings exercises in the Omarchy bar and a tiled editor window",
