@@ -18,7 +18,7 @@ Rustling's own QML, Python, JavaScript, and scripts are MIT licensed under the r
 
 ## Install
 
-Once this repository is public, install Rust and the official Rustlings CLI, then add the plugin:
+Install Rust and the official Rustlings CLI, then add the plugin:
 
 ```sh
 omarchy pkg add rust
