@@ -56,6 +56,10 @@ Checking an exercise compiles and runs Rust code from your workspace, so you are
 
 The previous custom daily projects under `~/Documents/Daily Rust/` and progress in `~/.local/share/rustling/progress.json` are **left intact**. They are not imported into Rustlings' different exercise set. Your new Rustlings work uses the separate workspace above. Keep the old project folders if you want to revisit that code.
 
+## Contributing
+
+Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Development
 
 The repository root is the Omarchy plugin folder. `BarWidget.qml` places the icon; `Panel.qml` provides the learning path and editor; `rustlings_wrapper.py` builds and refreshes the workspace and invokes the official CLI. `upstream/` is a pinned complete snapshot of the official exercise content. `RustSyntax.js` colors code in the editor.
