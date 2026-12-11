@@ -36,8 +36,13 @@ Follow the [Omarchy development guide](https://plugins.omarchy.org/develop.html)
 
 - [x] Document public prerequisites, install, solve flow, updates, configuration, removal, data location, and upstream attribution in the README.
 - [ ] Confirm the public install and update examples on a fresh user account after the repository becomes public.
+<<<<<<< Updated upstream
 - [x] Review the release diff, bump the manifest version, record release notes, and tag the tested commit. A tag is a project release practice; the marketplace guide submits the repository's current commit. Released as `v2.2.0`; see [CHANGELOG.md](CHANGELOG.md).
 - [ ] Optionally add a `preview.png` showing the bar widget and editor. The marketplace accepts a listing without a preview.
+=======
+- [ ] Review the release diff, bump the manifest version, record release notes, and tag the tested commit. A tag is a project release practice; the marketplace guide submits the repository's current commit.
+- [x] Optionally add a `preview.png` showing the bar widget and editor. The marketplace accepts a listing without a preview.
+>>>>>>> Stashed changes
 
 ### 4. Submit and verify the listing
 
