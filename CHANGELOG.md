@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.1 — unreleased
+## 2.2.1 — 2026-12-14
 
 ### Security
 - The plugin no longer downloads Rustlings course code while you use it. The course is pinned to the reviewed snapshot in `upstream/`, and new revisions arrive only with plugin releases.
