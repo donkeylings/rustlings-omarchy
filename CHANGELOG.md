@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.1 — unreleased
+
+### Security
+- The plugin no longer downloads Rustlings course code while you use it. The course is pinned to the reviewed snapshot in `upstream/`, and new revisions arrive only with plugin releases.
+- Exercise and compiler output is capped at 1 MB. A check that prints more is stopped.
+
+### Changed
+- The comparison view for exercises with upstream changes reads the bundled snapshot.
+
 ## 2.2.0 — 2026-12-11
 
 First public release.

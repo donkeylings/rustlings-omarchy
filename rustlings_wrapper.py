@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from pathlib import Path
@@ -19,14 +20,12 @@ ROOT = Path(__file__).resolve().parent
 BUILTIN = ROOT / "upstream"
 DATA = Path(os.environ.get("RUSTLING_DATA_DIR", Path.home() / ".local/share/rustling"))
 WORK = DATA / "rustlings"
-CACHE = DATA / "upstream-git"
 BASE = DATA / "upstream-base.json"
 STATUS = DATA / "rustlings-status.json"
-LAST_CHECK = DATA / "rustlings-last-check.json"
-REMOTE = "https://github.com/rust-lang/rustlings.git"
 TEST_MODULE = re.compile(r"\n#\[cfg\(test\)\]\s*\nmod tests?\s*\{")
 BIN_PATH = re.compile(r"(?:exercises|solutions)/(?:[A-Za-z0-9_]+/)?[A-Za-z0-9_]+\.rs")
 SAFE = re.compile(r"^[A-Za-z0-9_]+$")
+MAX_OUTPUT = 1_000_000
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Za-z0-9])")
 
 
@@ -174,7 +173,7 @@ def state(entries):
 def tests_need_edits(relative):
     """Whether the starter exercise asks the learner to change its tests."""
     # Judge the upstream starter, so removing a TODO does not hide the answer.
-    for source in (CACHE, BUILTIN, WORK):
+    for source in (BUILTIN, WORK):
         path = source / relative
         if path.is_file():
             found = TEST_MODULE.search(path.read_text())
@@ -216,49 +215,29 @@ def publish_status(entries=None, revision=None, conflicts=None):
     return result
 
 
+def pinned_revision():
+    return (BUILTIN / "REVISION").read_text().strip()
+
+
 def ensure():
-    if read_json(BASE, {}).get("schema") != 1 or not (WORK / "info.toml").exists():
-        sync(BUILTIN, (BUILTIN / "REVISION").read_text().strip())
+    """Make the workspace match the course revision bundled with the plugin."""
+    pinned = pinned_revision()
+    base = read_json(BASE, {})
+    if base.get("schema") != 1 or not (WORK / "info.toml").exists() or base.get("revision") != pinned:
+        sync(BUILTIN, pinned)
     else:
         publish_status()
 
 
-def refresh(force=False):
+def refresh():
+    """Bring the workspace to the bundled course revision.
+
+    The plugin never downloads or runs course code at runtime. A new Rustlings
+    revision reaches the workspace only through a plugin release that updates
+    the reviewed snapshot in upstream/.
+    """
     ensure()
-    last = read_json(LAST_CHECK, {}).get("at", 0)
-    if not force and time.time() - last < 86400:
-        return "Already checked today"
-    if shutil.which("git") is None:
-        return "Git is unavailable; using bundled Rustlings exercises"
-    try:
-        # Always clone the fixed HTTPS source into a fresh directory. A cached
-        # checkout's origin or Git config can be changed outside this plugin.
-        with tempfile.TemporaryDirectory(dir=DATA) as temp:
-            checkout = Path(temp) / "rustlings"
-            subprocess.run(["git", "clone", "--depth", "1", REMOTE, str(checkout)],
-                           check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20,
-                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
-            revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"],
-                                               text=True, timeout=5).strip()
-            info = upstream_info(checkout)
-            if info != checkout / "info.toml":
-                (checkout / "info.toml").write_bytes(info.read_bytes())
-            count = sync(checkout, revision)
-            previous = Path(temp) / "previous-cache"
-            if CACHE.exists():
-                os.replace(CACHE, previous)
-            try:
-                os.replace(checkout, CACHE)
-            except OSError:
-                if previous.exists():
-                    os.replace(previous, CACHE)
-                raise
-        atomic_text(LAST_CHECK, json.dumps({"at": time.time(), "revision": revision}))
-        return f"Rustlings updated to {revision[:8]}" + (f"; {count} edited files preserved" if count else "")
-    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired,
-            ValueError, KeyError, TypeError, AttributeError) as exc:
-        atomic_text(LAST_CHECK, json.dumps({"at": time.time(), "error": type(exc).__name__}))
-        return f"Update unavailable; existing exercises kept ({type(exc).__name__})"
+    return f"Using bundled Rustlings exercises ({pinned_revision()[:8]})"
 
 
 def selected(name):
@@ -269,28 +248,9 @@ def selected(name):
     raise ValueError("Unknown exercise")
 
 
-def snapshot():
-    """Return the upstream files matching the workspace revision, if present."""
-    revision = read_json(BASE, {}).get("revision")
-    if revision == (BUILTIN / "REVISION").read_text().strip():
-        return BUILTIN
-    if (CACHE / ".git").is_dir():
-        head = subprocess.run(["git", "-C", str(CACHE), "rev-parse", "HEAD"],
-                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.strip()
-        if head == revision:
-            return CACHE
-    return None
-
-
 def reset_source(entry):
-    source = snapshot()
-    if source is None:
-        # An interrupted update can leave the cache behind or ahead of the
-        # workspace. Update now instead of waiting for the next daily check.
-        refresh(force=True)
-        source = snapshot()
-    if source is None:
-        raise ValueError("The saved upstream snapshot is unavailable and could not be downloaded")
+    ensure()
+    source = BUILTIN
     rel = Path("exercises") / entry.get("dir", "") / f"{entry['name']}.rs"
     original = source / rel
     current = WORK / rel
@@ -326,18 +286,51 @@ def reset(name, current_hash, original_hash):
     print(f"Reset {rel}; previous work saved to {backup_path}")
 
 
+class OutputTooLarge(Exception):
+    """A check printed more than MAX_OUTPUT bytes and was stopped."""
+
+    def __init__(self, partial):
+        super().__init__("output limit reached")
+        self.partial = partial
+
+
+def kill_group(process):
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
 def check(command, env, timeout=120):
-    """Run a check, stopping everything it started if it takes too long."""
+    """Run a check, stopping everything it started if it runs too long or prints too much."""
     # The exercise binary is a grandchild; killing only the CLI would leave a
     # looping program running, so give the check its own process group.
+    chunks = []
+    state = {"size": 0, "over": False}
     with subprocess.Popen(command, cwd=WORK, env=env, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, text=True, errors="replace",
-                          start_new_session=True) as process:
+                          stderr=subprocess.STDOUT, start_new_session=True) as process:
+        def read():
+            # Keep at most MAX_OUTPUT bytes; stop the check as soon as it prints more.
+            for chunk in iter(lambda: process.stdout.read1(65536), b""):
+                room = MAX_OUTPUT - state["size"]
+                chunks.append(chunk[:room])
+                state["size"] += len(chunks[-1])
+                if len(chunk) > room:
+                    state["over"] = True
+                    kill_group(process)
+                    return
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
         try:
-            output = process.communicate(timeout=timeout)[0]
+            process.wait(timeout=timeout)
         except BaseException:
-            os.killpg(process.pid, signal.SIGKILL)
+            kill_group(process)
             raise
+        reader.join(5)
+    output = b"".join(chunks).decode(errors="replace")
+    if state["over"]:
+        raise OutputTooLarge(output)
     return process.returncode, output
 
 
@@ -370,6 +363,10 @@ def run(name):
     except subprocess.TimeoutExpired:
         print("Rustlings check stopped after 120 seconds.")
         return 124
+    except OutputTooLarge as exc:
+        print(ANSI.sub("", exc.partial)[-20000:])
+        print(f"Rustlings check stopped: it printed more than {MAX_OUTPUT // 1_000_000} MB of output.")
+        return 125
     print(ANSI.sub("", output)[-20000:])
     publish_status()
     return code
