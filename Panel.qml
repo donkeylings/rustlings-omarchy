@@ -58,6 +58,7 @@ Panel {
   readonly property string dataPath: Quickshell.env("HOME") + "/.local/share/rustling"
   readonly property string workPath: dataPath + "/rustlings"
   readonly property string wrapperPath: Qt.resolvedUrl("rustlings_wrapper.py").toString().replace(/^file:\/\//, "")
+  readonly property string upstreamPath: wrapperPath.replace(/rustlings_wrapper\.py$/, "upstream")
   readonly property var exercises: catalog.exercises || []
   readonly property var completed: catalog.completed || []
   readonly property string selectedId: hostWidget ? hostWidget.exerciseId : ""
@@ -131,7 +132,7 @@ Panel {
   }
   FileView {
     id: upstreamFile
-    path: root.exercise ? root.dataPath + "/upstream-git/" + root.exercise.path : ""
+    path: root.exercise ? root.upstreamPath + "/" + root.exercise.path : ""
     watchChanges: false
     printErrors: false
     onLoaded: {
@@ -186,7 +187,7 @@ Panel {
   function refreshIfReady() {
     if (!pendingRefresh || ensureProc.running || updateProc.running || editorOpen || openingEditor) return
     pendingRefresh = false
-    runStatus = "Checking Rustlings updates…"
+    runStatus = "Preparing Rustlings exercises…"
     updateProc.command = ["python3", wrapperPath, "refresh"]
     updateProc.running = true
   }
