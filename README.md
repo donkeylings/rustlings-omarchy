@@ -52,7 +52,7 @@ The plugin stores your exercise files, Rustlings completion state, upstream cach
 
 To remove the plugin, run `omarchy plugin remove community.rustling`. The command removes the installed plugin folder and unloads it from the bar. Keep the data directory if you may reinstall; remove it separately only if you also want to discard your exercises and progress.
 
-For development checkouts, `mise run refresh` reinstalls the plugin from the repository's default branch and restarts Omarchy shell. It refuses to discard local changes in the installed checkout. Local unpushed edits need a separate development workflow.
+To test unreleased changes, `mise run dev` switches the installed plugin to the `dev` branch, pulls the latest commits, and restarts Omarchy shell; run it again after each merge. `mise run dev main` returns to the released version. Your exercises and progress are not affected. For development checkouts, `mise run refresh` reinstalls the plugin from the repository's default branch and restarts Omarchy shell. It refuses to discard local changes in the installed checkout. Local unpushed edits need a separate development workflow.
 
 ## What the plugin runs
 
