@@ -49,6 +49,9 @@ const taskNotes = source.taskNotes(primitiveTypes);
 assert.match(taskNotes, /Define a boolean variable with the name `is_evening`/);
 assert.match(taskNotes, /negation \(opposite\) of `is_morning`/);
 assert.equal(source.taskNotes("// No task here\nfn main() {}\n"), "");
+const strings2 = "// TODO: Fix the compiler error in the `main` function without changing this\n// function.\nfn f() {}\n// TODO: Another note\nfn main() {}\n";
+assert.equal(source.taskNotes(strings2, "TODO: Fix the compiler error in the `main` function without changing this function."), "TODO: Another note");
+assert.equal(source.taskNotes(strings2, "").split("\n\n").length, 2);
 
 // "|" marks the cursor; two of them mark a selection.
 function marked(value) {
