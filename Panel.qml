@@ -263,6 +263,13 @@ Panel {
     savedText = editor.text
     return true
   }
+  function revealOutput() {
+    // Bring the compiler output into view when it does not fit below the editor.
+    Qt.callLater(function() {
+      var view = root.detached ? windowScroll : popupScroll
+      view.contentY = Math.max(0, view.contentHeight - view.height)
+    })
+  }
   function runTests() {
     if (!exercise || !editorOpen || testProc.running || resetProc.running || resetConfirmShown || !saveEditor()) return
     runOutput = ""; diagnostics = []; runStatus = "Running Rustlings check…"
@@ -324,6 +331,7 @@ Panel {
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: {
         root.runOutput = String(text || "").slice(-20000)
         root.diagnostics = root.exercise ? EditorSource.diagnostics(root.runOutput, root.exercise.path) : []
+        root.revealOutput()
       }
     }
     onExited: function(code) {
@@ -413,9 +421,21 @@ Panel {
       implicitHeight: column.implicitHeight
       focus: true
       Keys.onEscapePressed: root.close()
+      // The popup is capped to the screen height; scroll when the content is taller.
+      Flickable {
+        id: popupScroll
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        interactive: contentHeight > height
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+      }
       Column {
         id: column
-        parent: root.detached ? windowScroll.contentItem : popupContent
+        parent: root.detached ? windowScroll.contentItem : popupScroll.contentItem
         width: parent.width
         spacing: Style.space(10)
         Text { text: "Rustlings · official learning path"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.title }
