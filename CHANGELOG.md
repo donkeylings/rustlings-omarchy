@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.2 — unreleased
+
+### Security
+- A check now ends at its deadline even when a program it started keeps the output pipe open, and every program the check started is stopped when it ends.
+
 ## 2.2.1 — 2026-12-14
 
 ### Security

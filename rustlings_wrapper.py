@@ -6,12 +6,12 @@ import hashlib
 import json
 import os
 import re
+import selectors
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import tomllib
 from pathlib import Path
@@ -26,6 +26,7 @@ TEST_MODULE = re.compile(r"\n#\[cfg\(test\)\]\s*\nmod tests?\s*\{")
 BIN_PATH = re.compile(r"(?:exercises|solutions)/(?:[A-Za-z0-9_]+/)?[A-Za-z0-9_]+\.rs")
 SAFE = re.compile(r"^[A-Za-z0-9_]+$")
 MAX_OUTPUT = 1_000_000
+OUTPUT_GRACE = 1  # seconds to finish reading after the main program exits
 ANSI = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[()][A-Za-z0-9])")
 
 
@@ -304,32 +305,52 @@ def kill_group(process):
 def check(command, env, timeout=120):
     """Run a check, stopping everything it started if it runs too long or prints too much."""
     # The exercise binary is a grandchild; killing only the CLI would leave a
-    # looping program running, so give the check its own process group.
+    # looping program running, so give the check its own process group. Output
+    # is read without blocking, so a program that keeps the pipe open cannot
+    # hold the check past its deadline.
+    deadline = time.monotonic() + timeout
     chunks = []
-    state = {"size": 0, "over": False}
-    with subprocess.Popen(command, cwd=WORK, env=env, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, start_new_session=True) as process:
-        def read():
-            # Keep at most MAX_OUTPUT bytes; stop the check as soon as it prints more.
-            for chunk in iter(lambda: process.stdout.read1(65536), b""):
-                room = MAX_OUTPUT - state["size"]
-                chunks.append(chunk[:room])
-                state["size"] += len(chunks[-1])
-                if len(chunk) > room:
-                    state["over"] = True
+    size = 0
+    over = False
+    process = subprocess.Popen(command, cwd=WORK, env=env, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        pipe = process.stdout.fileno()
+        exited_at = None
+        with selectors.DefaultSelector() as selector:
+            selector.register(pipe, selectors.EVENT_READ)
+            while True:
+                now = time.monotonic()
+                if now >= deadline:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                if exited_at is None and process.poll() is not None:
+                    # The main program is done; stop anything it left running.
+                    exited_at = now
                     kill_group(process)
-                    return
-
-        reader = threading.Thread(target=read, daemon=True)
-        reader.start()
-        try:
-            process.wait(timeout=timeout)
-        except BaseException:
-            kill_group(process)
-            raise
-        reader.join(5)
+                if exited_at is not None and now - exited_at > OUTPUT_GRACE:
+                    break  # Something outside the group still holds the pipe.
+                if not selector.select(min(deadline - now, 0.1)):
+                    continue
+                data = os.read(pipe, 65536)
+                if not data:
+                    break
+                room = MAX_OUTPUT - size
+                chunks.append(data[:room])
+                size += len(chunks[-1])
+                if len(data) > room:
+                    over = True
+                    break
+        if not over:
+            process.wait(timeout=max(0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        raise subprocess.TimeoutExpired(command, timeout) from None
+    finally:
+        # Every exit path stops the remaining programs and closes the pipe.
+        kill_group(process)
+        process.stdout.close()
+        process.wait()
     output = b"".join(chunks).decode(errors="replace")
-    if state["over"]:
+    if over:
         raise OutputTooLarge(output)
     return process.returncode, output
 
