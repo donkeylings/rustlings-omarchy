@@ -2,6 +2,10 @@
 description = "Reinstall Rustling from Git and restart the Omarchy shell"
 run = "bash tools/refresh-plugin.sh"
 
+[tasks.dev]
+description = "Switch the installed plugin to a branch (default dev), pull it, and restart the shell"
+run = "bash tools/use-branch.sh"
+
 [tasks.validate]
 description = "Validate the plugin manifest and QML against the installed Omarchy shell"
 run = "bash tools/validate-plugin.sh"
