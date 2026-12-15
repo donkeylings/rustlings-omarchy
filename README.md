@@ -13,6 +13,8 @@ Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) l
 
 ![A Rustlings exercise open in Rustling's editor below the Omarchy top bar, with task notes, syntax-colored code, and compiler output](preview.png)
 
+![The Rustling popup below the Omarchy top bar, showing the learning path with completed and pending exercises and the Show hint, Solve, Reset and Use popup buttons](preview-popup.png)
+
 The plugin bundles the complete upstream exercise path, hints, and solutions under `upstream/`; `upstream/REVISION` records the reviewed source commit, and `upstream/LICENSE` carries the MIT license. It works offline after installation and never downloads course code while you use it. New Rustlings exercises arrive with plugin releases, which update the bundled snapshot. When that happens, your workspace moves to the new revision, and exercise files you have edited are kept. If you changed a file that upstream also changed, the newer upstream copy is in the plugin's `upstream/` folder. The popup shows the upstream revision.
 
 If an upstream update changes an exercise you edited, the learning path marks it **upstream changed**. Open that exercise in Solve mode and choose **Compare upstream** to read the newer version below your editable code. Your edits stay in place. The marker remains until your file matches the newer upstream version or you reset the exercise.
