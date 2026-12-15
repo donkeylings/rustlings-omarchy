@@ -175,6 +175,44 @@ class RustlingsWrapperTests(unittest.TestCase):
         time.sleep(1.5)
         self.assertFalse(marker.exists())
 
+    def test_leftover_program_holding_the_pipe_does_not_stall_the_check(self):
+        wrapper.ensure()
+        marker = Path(self.temp.name) / "survived"
+        script = f"(sleep 2; touch '{marker}') & echo done"
+        started = time.monotonic()
+        code, output = wrapper.check(["sh", "-c", script], dict(os.environ), timeout=30)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual((code, output), (0, "done\n"))
+        time.sleep(2.5)
+        self.assertFalse(marker.exists())
+
+    def test_program_outside_the_group_cannot_hold_the_check(self):
+        wrapper.ensure()
+        pidfile = Path(self.temp.name) / "escaped.pid"
+        script = f"setsid sh -c 'echo $$ > {pidfile}; exec sleep 30' & echo done"
+        started = time.monotonic()
+        try:
+            code, output = wrapper.check(["sh", "-c", script], dict(os.environ), timeout=30)
+            self.assertLess(time.monotonic() - started, 5)
+            self.assertEqual((code, output), (0, "done\n"))
+        finally:
+            for _ in range(20):
+                if pidfile.exists() and pidfile.read_text().strip():
+                    break
+                time.sleep(0.1)
+            if pidfile.exists():
+                try:
+                    os.kill(int(pidfile.read_text()), 9)
+                except (ProcessLookupError, ValueError):
+                    pass
+
+    def test_deadline_holds_while_a_program_keeps_the_pipe_open_silently(self):
+        wrapper.ensure()
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            wrapper.check(["sh", "-c", "sleep 30 & wait"], dict(os.environ), timeout=0.5)
+        self.assertLess(time.monotonic() - started, 3)
+
     def test_rejects_upstream_content_that_reaches_outside_the_course(self):
         source = Path(self.temp.name) / "source"
         shutil.copytree(wrapper.BUILTIN, source)
