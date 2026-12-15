@@ -15,7 +15,7 @@ Rustling puts the [official Rustlings](https://github.com/rust-lang/rustlings) l
 
 ![The Rustling popup below the Omarchy top bar, showing the learning path with completed and pending exercises and the Show hint, Solve, Reset and Use popup buttons](preview-popup.png)
 
-The plugin bundles the complete upstream exercise path, hints, and solutions under `upstream/`; `upstream/REVISION` records the source commit, and `upstream/LICENSE` carries the MIT license. It works offline after installation. When you open the popup, Rustling checks the official repository at most once per day and imports new exercises and metadata into your personal workspace. If the network is unavailable, your current workspace still works. Exercise files you have edited are kept when upstream changes them; newer upstream copies can be found in `~/.local/share/rustling/upstream-git/`. The popup shows the upstream revision and update status.
+The plugin bundles the complete upstream exercise path, hints, and solutions under `upstream/`; `upstream/REVISION` records the reviewed source commit, and `upstream/LICENSE` carries the MIT license. It works offline after installation and never downloads course code while you use it. New Rustlings exercises arrive with plugin releases, which update the bundled snapshot. When that happens, your workspace moves to the new revision, and exercise files you have edited are kept. If you changed a file that upstream also changed, the newer upstream copy is in the plugin's `upstream/` folder. The popup shows the upstream revision.
 
 If an upstream update changes an exercise you edited, the learning path marks it **upstream changed**. Open that exercise in Solve mode and choose **Compare upstream** to read the newer version below your editable code. Your edits stay in place. The marker remains until your file matches the newer upstream version or you reset the exercise.
 
@@ -46,7 +46,7 @@ Select any exercise and use **Solve**. Rustling immediately checks the exercise 
 
 ## Updates and data
 
-To update the installed plugin after a release, run `omarchy plugin update community.rustling`. This pulls plugin code from its Git repository; it does not replace your exercise workspace. The plugin separately checks the official Rustlings course at most once per day when the popup opens. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
+To update the installed plugin after a release, run `omarchy plugin update community.rustling`. This pulls plugin code from its Git repository. If the release carries a newer Rustlings course, your workspace is updated to it the next time you open the popup, and your edited exercises and progress are kept. If Rustlings releases new CLI behavior, update the CLI with `cargo install rustlings --locked --force`.
 
 The plugin stores your exercise files, Rustlings completion state, upstream cache, and reset backups under `~/.local/share/rustling/`. The selected exercise is kept in Omarchy's bar settings. Rustling has no separate settings file or in-plugin configuration page. Removing or updating the plugin does not delete the learner workspace.
 
@@ -56,12 +56,11 @@ For development checkouts, `mise run refresh` reinstalls the plugin from the rep
 
 ## What the plugin runs
 
-Omarchy shell plugins are not sandboxed, so Rustling runs with your user permissions. It starts `python3 rustlings_wrapper.py`, which in turn runs:
+Omarchy shell plugins are not sandboxed, so Rustling runs with your user permissions. It starts `python3 rustlings_wrapper.py`, which in turn runs this when you check an exercise:
 
-- `git clone` of `https://github.com/rust-lang/rustlings.git`, at most once a day when the popup opens, or when **Reset…** needs a missing starter file. It stops after 20 seconds, and your existing exercises are kept if it fails.
-- `cargo clippy --version` and `rustlings run <exercise>` when you check an exercise. A check, including the exercise program, is stopped after 120 seconds.
+- `cargo clippy --version` and `rustlings run <exercise>` when you check an exercise. A check, including the exercise program, is stopped after 120 seconds, or when it prints more than 1 MB.
 
-Checking an exercise compiles and runs Rust code from your workspace, so you are trusting the official Rustlings repository and its dependencies. Updates are refused if they contain symlinks leading outside the course, a Cargo build script, or dependencies from anywhere but the crates.io registry. Cargo may download those dependencies on first use. Web links in hints open in your browser when clicked.
+Checking an exercise compiles and runs Rust code from your workspace, so you are trusting the Rustlings course bundled with the plugin and its dependencies. The bundled course is updated only through plugin releases, and `tools/sync_upstream.py` refuses updates that contain symlinks leading outside the course, a Cargo build script, or dependencies from anywhere but the crates.io registry. Cargo may download those dependencies on first use. Web links in hints open in your browser when clicked.
 
 ## Existing Rustling users
 
@@ -90,4 +89,4 @@ The GitHub App helper `tools/github_app.py` creates commits and pull requests un
 
 ### Upstream exercise PRs
 
-`python3 tools/sync_upstream.py` fetches the official Rustlings repository, validates its exercise catalog, Cargo bins, input files, and reference solutions, then refreshes `upstream/` only when course files change. It reports newly added and removed exercise IDs as JSON. Use `--source /path/to/rustlings` to inspect an existing checkout. The existing Rustling Codex schedule runs at 11:00, 17:00, and 20:00 Helsinki time and checks this script before other roadmap work. When it finds a change, it opens a review PR with the GitHub App identity and requests the configured maintainers as reviewers. The scheduled check requires this machine's Codex automation and GitHub App credentials to be available; the plugin's per-user online refresh continues independently.
+`python3 tools/sync_upstream.py` fetches the official Rustlings repository, validates its exercise catalog, Cargo bins, input files, and reference solutions, then refreshes `upstream/` only when course files change. It reports newly added and removed exercise IDs as JSON. Use `--source /path/to/rustlings` to inspect an existing checkout. The existing Rustling Codex schedule runs at 11:00, 17:00, and 20:00 Helsinki time and checks this script before other roadmap work. When it finds a change, it opens a review PR with the GitHub App identity and requests the configured maintainers as reviewers. The scheduled check requires this machine's Codex automation and GitHub App credentials to be available.

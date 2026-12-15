@@ -7,7 +7,7 @@ Rustling is a wrapper for the [official Rustlings](https://github.com/rust-lang/
 - [x] Bundle the complete upstream v6.5.0 exercise path, hints, and reference solutions with its MIT license.
 - [x] Use the Rustlings CLI for exercise checks and completion state.
 - [x] Edit official exercise files in the bar, keeping Rustlings test modules out of the editor view.
-- [x] Refresh exercise content from the official repository at most once daily, retaining learner edits and offline access.
+- [x] Keep exercise content pinned to a reviewed snapshot that updates with plugin releases, retaining learner edits and offline access.
 - [x] Keep the former daily projects untouched during migration.
 - [x] Validate upstream snapshots and open a review PR through the Rustling Codex schedule when course files change.
 

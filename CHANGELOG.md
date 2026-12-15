@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.2 — unreleased
+
+### Security
+- A check now ends at its deadline even when a program it started keeps the output pipe open, and every program the check started is stopped when it ends.
+
+## 2.2.1 — 2026-12-14
+
+### Security
+- The plugin no longer downloads Rustlings course code while you use it. The course is pinned to the reviewed snapshot in `upstream/`, and new revisions arrive only with plugin releases.
+- Exercise and compiler output is capped at 1 MB. A check that prints more is stopped.
+
+### Changed
+- The comparison view for exercises with upstream changes reads the bundled snapshot.
+
 ## 2.2.0 — 2026-12-11
 
 First public release.

@@ -15,17 +15,15 @@ class RustlingsWrapperTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.original = (wrapper.DATA, wrapper.WORK, wrapper.CACHE, wrapper.BASE, wrapper.STATUS, wrapper.LAST_CHECK)
+        self.original = (wrapper.DATA, wrapper.WORK, wrapper.BASE, wrapper.STATUS)
         self.addCleanup(self.restore)
         wrapper.DATA = Path(self.temp.name)
         wrapper.WORK = wrapper.DATA / "rustlings"
-        wrapper.CACHE = wrapper.DATA / "upstream-git"
         wrapper.BASE = wrapper.DATA / "upstream-base.json"
         wrapper.STATUS = wrapper.DATA / "rustlings-status.json"
-        wrapper.LAST_CHECK = wrapper.DATA / "rustlings-last-check.json"
 
     def restore(self):
-        wrapper.DATA, wrapper.WORK, wrapper.CACHE, wrapper.BASE, wrapper.STATUS, wrapper.LAST_CHECK = self.original
+        wrapper.DATA, wrapper.WORK, wrapper.BASE, wrapper.STATUS = self.original
 
     def test_run_finds_cargo_install_without_shell_path(self):
         wrapper.ensure()
@@ -117,39 +115,25 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(wrapper.sync(wrapper.BUILTIN, (wrapper.BUILTIN / "REVISION").read_text().strip()), 0)
         self.assertEqual(json.loads(wrapper.STATUS.read_text())["conflicts"], [])
 
-    def test_refresh_uses_fixed_source_even_with_changed_cached_origin(self):
+    def test_refresh_never_uses_the_network(self):
         wrapper.ensure()
         edited = wrapper.WORK / "exercises/00_intro/intro2.rs"
         edited.write_text("// My answer stays here\n")
-        (wrapper.CACHE / ".git").mkdir(parents=True)
-        (wrapper.CACHE / ".git/config").write_text("[remote \"origin\"]\nurl = https://example.invalid/other.git\n")
-
-        def clone(command, **kwargs):
-            self.assertEqual(command[:5], ["git", "clone", "--depth", "1", wrapper.REMOTE])
-            checkout = Path(command[-1])
-            shutil.copytree(wrapper.BUILTIN, checkout)
-            (checkout / "rustlings-macros").mkdir()
-            shutil.copyfile(wrapper.BUILTIN / "info.toml", checkout / "rustlings-macros/info.toml")
-            (checkout / ".git").mkdir()
-
-        with patch.object(wrapper.subprocess, "run", side_effect=clone) as git_run, \
-             patch.object(wrapper.subprocess, "check_output", return_value="a" * 40 + "\n"):
-            self.assertIn("Rustlings updated", wrapper.refresh(force=True))
-        self.assertEqual(git_run.call_count, 1)
+        with patch.object(wrapper.subprocess, "run", side_effect=AssertionError("network")), \
+             patch.object(wrapper.subprocess, "Popen", side_effect=AssertionError("network")):
+            self.assertIn("bundled", wrapper.refresh())
         self.assertEqual(edited.read_text(), "// My answer stays here\n")
-        self.assertFalse((wrapper.CACHE / ".git/config").exists())
 
-    def test_failed_refresh_keeps_cached_source_and_learner_edits(self):
+    def test_workspace_from_another_revision_moves_to_the_bundled_one(self):
         wrapper.ensure()
         edited = wrapper.WORK / "exercises/00_intro/intro2.rs"
-        edited.write_text("// Still learning\n")
-        wrapper.CACHE.mkdir()
-        (wrapper.CACHE / "marker").write_text("previous snapshot")
-
-        with patch.object(wrapper.subprocess, "run", side_effect=subprocess.TimeoutExpired("git clone", 20)):
-            self.assertIn("Update unavailable", wrapper.refresh(force=True))
-        self.assertEqual(edited.read_text(), "// Still learning\n")
-        self.assertEqual((wrapper.CACHE / "marker").read_text(), "previous snapshot")
+        edited.write_text("// My answer stays here\n")
+        base = json.loads(wrapper.BASE.read_text())
+        base["revision"] = "0" * 40
+        wrapper.BASE.write_text(json.dumps(base))
+        wrapper.ensure()
+        self.assertEqual(json.loads(wrapper.BASE.read_text())["revision"], wrapper.pinned_revision())
+        self.assertEqual(edited.read_text(), "// My answer stays here\n")
 
     def test_reset_previews_restores_and_marks_only_one_exercise_pending(self):
         wrapper.ensure()
@@ -167,24 +151,12 @@ class RustlingsWrapperTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(), preview["current"])
 
-    def test_reset_recovers_when_cache_does_not_match_workspace(self):
+    def test_reset_works_when_workspace_is_on_another_revision(self):
         wrapper.ensure()
         base = json.loads(wrapper.BASE.read_text())
         base["revision"] = "0" * 40
         wrapper.BASE.write_text(json.dumps(base))
-
-        def update(force=False):
-            self.assertTrue(force)
-            base["revision"] = (wrapper.BUILTIN / "REVISION").read_text().strip()
-            wrapper.BASE.write_text(json.dumps(base))
-
-        with patch.object(wrapper, "refresh", side_effect=update):
-            self.assertEqual(wrapper.reset_preview("intro2")["path"], "exercises/00_intro/intro2.rs")
-
-        base["revision"] = "0" * 40
-        wrapper.BASE.write_text(json.dumps(base))
-        with patch.object(wrapper, "refresh"), self.assertRaisesRegex(ValueError, "could not be downloaded"):
-            wrapper.reset_preview("intro2")
+        self.assertEqual(wrapper.reset_preview("intro2")["path"], "exercises/00_intro/intro2.rs")
 
     def test_tests_with_todos_stay_editable_after_the_todo_is_removed(self):
         wrapper.ensure()
@@ -202,6 +174,44 @@ class RustlingsWrapperTests(unittest.TestCase):
             wrapper.check(["sh", "-c", script], dict(os.environ), timeout=0.2)
         time.sleep(1.5)
         self.assertFalse(marker.exists())
+
+    def test_leftover_program_holding_the_pipe_does_not_stall_the_check(self):
+        wrapper.ensure()
+        marker = Path(self.temp.name) / "survived"
+        script = f"(sleep 2; touch '{marker}') & echo done"
+        started = time.monotonic()
+        code, output = wrapper.check(["sh", "-c", script], dict(os.environ), timeout=30)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual((code, output), (0, "done\n"))
+        time.sleep(2.5)
+        self.assertFalse(marker.exists())
+
+    def test_program_outside_the_group_cannot_hold_the_check(self):
+        wrapper.ensure()
+        pidfile = Path(self.temp.name) / "escaped.pid"
+        script = f"setsid sh -c 'echo $$ > {pidfile}; exec sleep 30' & echo done"
+        started = time.monotonic()
+        try:
+            code, output = wrapper.check(["sh", "-c", script], dict(os.environ), timeout=30)
+            self.assertLess(time.monotonic() - started, 5)
+            self.assertEqual((code, output), (0, "done\n"))
+        finally:
+            for _ in range(20):
+                if pidfile.exists() and pidfile.read_text().strip():
+                    break
+                time.sleep(0.1)
+            if pidfile.exists():
+                try:
+                    os.kill(int(pidfile.read_text()), 9)
+                except (ProcessLookupError, ValueError):
+                    pass
+
+    def test_deadline_holds_while_a_program_keeps_the_pipe_open_silently(self):
+        wrapper.ensure()
+        started = time.monotonic()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            wrapper.check(["sh", "-c", "sleep 30 & wait"], dict(os.environ), timeout=0.5)
+        self.assertLess(time.monotonic() - started, 3)
 
     def test_rejects_upstream_content_that_reaches_outside_the_course(self):
         source = Path(self.temp.name) / "source"
@@ -249,6 +259,20 @@ class RustlingsWrapperTests(unittest.TestCase):
 
     def test_terminal_escape_sequences_are_stripped(self):
         self.assertEqual(wrapper.ANSI.sub("", "\x1b[31mFAILED\x1b(B\x1b[m."), "FAILED.")
+
+    def test_check_stops_a_program_that_prints_too_much(self):
+        wrapper.ensure()
+        started = time.time()
+        with patch.object(wrapper, "MAX_OUTPUT", 100_000), \
+             self.assertRaises(wrapper.OutputTooLarge) as caught:
+            wrapper.check(["sh", "-c", "yes 'noise noise noise'"], dict(os.environ), timeout=30)
+        self.assertLess(time.time() - started, 20)
+        self.assertEqual(len(caught.exception.partial), 100_000)
+
+    def test_check_returns_normal_output_under_the_limit(self):
+        wrapper.ensure()
+        code, output = wrapper.check(["sh", "-c", "echo hello; exit 3"], dict(os.environ))
+        self.assertEqual((code, output), (3, "hello\n"))
 
 
 if __name__ == "__main__":
