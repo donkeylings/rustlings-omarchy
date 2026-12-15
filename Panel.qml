@@ -150,7 +150,13 @@ Panel {
 
   Component.onCompleted: { ensureProc.command = ["python3", wrapperPath, "ensure"]; ensureProc.running = true }
   onSyntaxColorsChanged: codeHighlightTimer.restart()
+  property string shownExerciseId: ""
   onExerciseChanged: {
+    // Reloading the catalog after every check rebuilds the exercise object;
+    // only reset the view when a different exercise is selected.
+    var id = exercise ? exercise.id : ""
+    if (id === shownExerciseId) return
+    shownExerciseId = id
     hintShown = false; testsShown = false; compareShown = false; comparePendingId = ""; upstreamText = ""; solutionShown = false; solutionConfirmShown = false; resetConfirmShown = false; resetPreview = null; solutionText = ""; diagnostics = []
     if (pendingEditorId !== "") Qt.callLater(root.openPendingEditor)
   }
