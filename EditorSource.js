@@ -27,7 +27,10 @@ function splitRustlings(text, hasTests) {
 
 // Collect task comments embedded in the editable code, including continuation
 // lines, so long TODOs can wrap in the detached window.
-function taskNotes(source) {
+function taskNotes(source, shown) {
+  // Leave out notes the exercise instructions already show.
+  var flat = function(text) { return String(text || "").replace(/\s+/g, " ").replace(/^ | $/g, "") }
+  var already = flat(shown)
   var lines = source.split(/\r?\n/)
   var blocks = []
   for (var i = 0; i < lines.length; i++) {
@@ -37,7 +40,8 @@ function taskNotes(source) {
       block.push(lines[i].replace(/^\s*\/\/ ?/, "").replace(/\s+$/, ""))
       i++
     } while (i < lines.length && /^\s*\/\//.test(lines[i]))
-    blocks.push(block.join("\n"))
+    var note = block.join("\n")
+    if (already === "" || already.indexOf(flat(note)) < 0) blocks.push(note)
     i--
   }
   return blocks.join("\n\n")

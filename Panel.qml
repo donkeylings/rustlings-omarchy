@@ -9,6 +9,18 @@ import "RustSyntax.js" as RustSyntax
 import "EditorSource.js" as EditorSource
 
 Panel {
+  // A scroll area keeps the mouse wheel even when it has nothing to scroll.
+  // Hand the wheel to the page instead, so the whole popup or window scrolls.
+  component PageWheel: WheelHandler {
+    required property Controls.ScrollView view
+    required property Flickable page
+    target: null
+    enabled: page !== null && view.contentHeight <= view.height + 1
+    onWheel: function(event) {
+      var delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 0.6
+      page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, page.contentY - delta))
+    }
+  }
   id: root
   moduleName: "community.rustling"
   manageIpc: false
@@ -31,7 +43,8 @@ Panel {
   property var resetPreview: null
   property string solutionText: ""
   property string hiddenTests: ""
-  readonly property string taskNotes: EditorSource.taskNotes(editor.text)
+  readonly property string taskNotes: EditorSource.taskNotes(editor.text, exercise ? exercise.instructions : "")
+  readonly property Flickable pageView: detached ? windowScroll : popupScroll
   property string savedText: ""
   property string highlightedHtml: ""
   property string lineNumberText: ""
@@ -393,7 +406,7 @@ Panel {
         contentHeight: column.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        Controls.ScrollBar.vertical: Controls.ScrollBar {}
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: windowScroll.contentHeight > windowScroll.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff }
       }
     }
   }
@@ -413,15 +426,28 @@ Panel {
       implicitHeight: column.implicitHeight
       focus: true
       Keys.onEscapePressed: root.close()
+      // The popup is capped to the screen height; scroll when the content is taller.
+      Flickable {
+        id: popupScroll
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        interactive: contentHeight > height
+        Controls.ScrollBar.vertical: Controls.ScrollBar { policy: popupScroll.contentHeight > popupScroll.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff }
+      }
       Column {
         id: column
-        parent: root.detached ? windowScroll.contentItem : popupContent
+        parent: root.detached ? windowScroll.contentItem : popupScroll.contentItem
         width: parent.width
         spacing: Style.space(10)
         Text { text: "Rustlings · official learning path"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.title }
         Text { text: root.completed.length + " / " + root.exercises.length + " completed · upstream " + (root.catalog.revision || "bundled").slice(0, 8); color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Controls.ScrollView {
           id: pathList
+          PageWheel { view: pathList; page: root.pageView }
           visible: !root.editorOpen
           width: parent.width
           height: Style.space(root.detached ? 360 : 180)
@@ -456,6 +482,8 @@ Panel {
           onClicked: root.nextChallenge()
         }
         Controls.ScrollView {
+          id: scrollArea1
+          PageWheel { view: scrollArea1; page: root.pageView }
           visible: root.editorOpen && root.exercise && root.exercise.instructions !== ""
           width: parent.width
           height: Math.min(Style.space(root.detached ? 180 : 75),
@@ -527,11 +555,15 @@ Panel {
           Text { width: parent.width; text: root.resetPreview ? "Reset " + root.resetPreview.path + "? This replaces your current code and marks the exercise pending. A backup of your code will be saved." : ""; textFormat: Text.PlainText; wrapMode: Text.WordWrap; color: Commons.Color.foreground; font.family: Style.font.family; font.pixelSize: Style.font.body }
           Text { text: "Your current file"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
           Controls.ScrollView {
+            id: scrollArea2
+            PageWheel { view: scrollArea2; page: root.pageView }
             width: parent.width; height: Style.space(100); clip: true
             Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.current, root.exercise.hideTests).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
           }
           Text { text: "Starter file to restore"; color: Commons.Color.muted; font.family: Style.font.family; font.pixelSize: Style.font.body }
           Controls.ScrollView {
+            id: scrollArea3
+            PageWheel { view: scrollArea3; page: root.pageView }
             width: parent.width; height: Style.space(100); clip: true
             Controls.TextArea { text: root.resetPreview && root.exercise ? EditorSource.splitRustlings(root.resetPreview.original, root.exercise.hideTests).source : ""; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.NoWrap; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: Style.font.body }
           }
@@ -542,6 +574,8 @@ Panel {
           }
         }
         Controls.ScrollView {
+          id: scrollArea4
+          PageWheel { view: scrollArea4; page: root.pageView }
           visible: root.solutionShown
           width: parent.width
           height: Style.space(root.detached ? 260 : 150)
@@ -554,11 +588,12 @@ Panel {
           spacing: Style.space(5)
           Controls.ScrollView {
             id: codeScroll
+            PageWheel { view: codeScroll; page: root.pageView }
             visible: !root.testsShown
             width: parent.width
-            height: root.detached
-              ? Math.max(Style.space(340), Math.round(detachedWindow.height * (root.runOutput !== "" ? 0.5 : 0.65)))
-              : Style.space(root.runOutput !== "" ? (root.outputExpanded ? 180 : 270) : 340)
+            // Fit the code, between a small minimum and a cap; the page scrolls for the rest.
+            height: Math.max(Style.space(120), Math.min(editor.implicitHeight,
+                    root.detached ? Math.round(detachedWindow.height * 0.65) : Style.space(340)))
             clip: true
             background: Rectangle { color: Commons.Color.background; radius: Style.cornerRadius }
             Controls.TextArea {
@@ -637,6 +672,8 @@ Panel {
             }
           }
           Controls.ScrollView {
+            id: scrollArea5
+            PageWheel { view: scrollArea5; page: root.pageView }
             visible: root.testsShown && root.hiddenTests !== ""
             width: parent.width
             height: codeScroll.height
@@ -676,6 +713,8 @@ Panel {
         }
         Text { visible: root.editorOpen && root.compareShown && root.exerciseConflict; text: "New upstream version (read-only)"; color: Commons.Color.accent; font.family: Style.font.family; font.pixelSize: Style.font.body }
         Controls.ScrollView {
+          id: scrollArea6
+          PageWheel { view: scrollArea6; page: root.pageView }
           visible: root.editorOpen && root.compareShown && root.exerciseConflict
           width: parent.width
           height: Style.space(root.detached ? 260 : 150)
@@ -698,6 +737,8 @@ Panel {
           onClicked: root.outputExpanded = !root.outputExpanded
         }
         Controls.ScrollView {
+          id: scrollArea7
+          PageWheel { view: scrollArea7; page: root.pageView }
           visible: root.runOutput !== ""
           width: parent.width
           height: Style.space(root.detached ? (root.outputExpanded ? 420 : 220) : (root.outputExpanded ? 280 : 120))
