@@ -1,3 +1,5 @@
+<!-- Pull requests go to `dev`. Releases move `dev` into `main`. -->
+
 ## What and why
 
 Fixes #
